@@ -1,98 +1,93 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="it">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Atlante di anatomia 3D</title>
+<title>evrec — progetti</title>
+<meta name="description" content="Progetti 3D di evrec: un atlante di anatomia interattivo e La Falena del Pleroma, un personaggio voxel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
 <style>
-  :root { --bg:#14171c; --panel:#1d2129; --line:#323845; --text:#e8eaf0; --dim:#9aa3b5; --accent:#4da3ff; --on:#fff; }
-  @media (prefers-color-scheme: light) {
-    :root { --bg:#eef0f4; --panel:#fff; --line:#d5d9e2; --text:#1b1f27; --dim:#5b6475; --accent:#0b62d6; }
-  }
-  * { box-sizing:border-box; }
-  html,body { height:100%; margin:0; }
-  body { display:grid; grid-template-columns:300px 1fr 360px; background:var(--bg); color:var(--text);
-         font:15px/1.45 system-ui,sans-serif; }
-  aside { background:var(--panel); overflow:auto; padding:12px; border:0 solid var(--line); }
-  #left { border-right-width:1px; } #right { border-left-width:1px; }
-  #view { position:relative; min-width:0; min-height:0; }
-  #view canvas { display:block; touch-action:none; }
-  #tip { position:absolute; pointer-events:none; background:var(--panel); border:1px solid var(--line);
-         padding:2px 8px; border-radius:4px; font-size:13px; display:none; }
-  #hint { position:absolute; left:0; right:0; bottom:8px; text-align:center; color:var(--dim); font-size:12px;
-          pointer-events:none; }
-  input,button { font:inherit; color:inherit; }
-  input[type=search] { width:100%; margin:8px 0; background:var(--bg); border:1px solid var(--line);
-         border-radius:4px; padding:6px 8px; }
-  button { cursor:pointer; background:var(--bg); border:1px solid var(--line); border-radius:4px; padding:6px 8px; }
-  button:hover { border-color:var(--accent); }
-  button[aria-pressed=true] { background:var(--accent); color:var(--on); border-color:var(--accent); }
-  .bar { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
-  .layers { display:flex; gap:12px; font-size:14px; border:0; padding:0; margin:4px 0; }
-  ul { list-style:none; margin:0; padding:0; }
-  #tree ul { padding-left:14px; }
-  #tree .row { display:flex; align-items:flex-start; }
-  #tree button { border:0; background:none; padding:3px 6px; text-align:left; border-radius:4px; }
-  #tree .name { flex:1; }
-  #tree .tw { width:22px; padding:3px 0; text-align:center; color:var(--dim); flex:none; }
-  #tree .grp > .row .name { font-weight:600; }
-  #tree .mark .name { color:var(--dim); font-size:14px; }
-  #tree .off > .row .name { text-decoration:line-through; opacity:.55; }
-  #tree button[aria-current=true] { background:var(--accent); color:var(--on); }
-  .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; }
-  h1 { font-size:16px; margin:0 0 6px; } h2 { font-size:20px; margin:4px 0 0; }
-  h3 { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--dim); margin:14px 0 2px; }
-  .la { color:var(--dim); font-style:italic; margin:0 0 8px; }
-  .crumbs { font-size:13px; color:var(--dim); }
-  .crumbs button, .parts button { border:0; background:none; padding:1px 2px; color:var(--accent); text-align:left; }
-  .parts li { padding:1px 0; }
-  .todo { color:var(--dim); font-style:italic; }
-  #card p { margin:6px 0; }
-  footer { font-size:12px; color:var(--dim); margin-top:16px; }
-  footer a { color:inherit; }
-  @media (max-width:900px) {
-    body { grid-template-columns:1fr; grid-template-rows:auto 50vh auto; height:auto; }
-    #left { max-height:38vh; border-right-width:0; border-bottom-width:1px; }
-    #right { border-left-width:0; border-top-width:1px; }
-    #hint { display:none; }
-  }
+/* VOICE: soglia, silenziosa, un po' liturgica
+   IDEA: due porte in un muro nero, sotto una pellicola di grana a 1 bit
+   PICTURE: ogni porta porta il suo disegno al tratto: un femore e la falena
+   COLOUR and TYPE: bianco e nero, un solo filo d'oro sulla falena; IM Fell English + Space Grotesk
+   LAYOUT: due porte affiancate, impilate sotto i 700px */
+:root{--bg:#000;--ink:#f2f2f2;--mute:#9a9a9a;--gold:#c89a4a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "Space Grotesk",system-ui,sans-serif}
+#grain{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:.16;mix-blend-mode:screen}
+main{position:relative;min-height:100vh;display:flex;flex-direction:column;padding:clamp(24px,4vw,56px) max(5vw,16px);gap:clamp(20px,3vw,36px)}
+h1{font:400 clamp(34px,5vw,52px)/1.05 "IM Fell English",serif;margin:0}
+.lead{margin:6px 0 0;color:var(--mute);font-style:italic;font-family:"IM Fell English",serif;font-size:18px}
+.gates{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,2vw,24px);max-width:1240px;width:100%}
+.gate{position:relative;display:flex;flex-direction:column;min-height:min(62vh,560px);border:1px solid #fff;color:inherit;text-decoration:none;overflow:hidden;padding:clamp(18px,2.4vw,30px);background:#000;transition:background .35s,color .35s}
+.gate svg{flex:1;width:100%;min-height:150px;max-height:min(36vh,300px);margin-bottom:18px;stroke:currentColor;fill:none;stroke-width:1.4;transition:transform .6s}
+.gate h2{font:400 clamp(28px,3.4vw,40px)/1.05 "IM Fell English",serif;margin:0}
+.gate p{margin:8px 0 0;max-width:42ch;color:var(--mute);transition:color .35s}
+.gate .go{margin-top:16px;font-weight:600;font-size:14px}
+.gate:hover,.gate:focus-visible{background:#fff;color:#000;outline:none}
+.gate:hover p,.gate:focus-visible p{color:#333}
+.gate:hover svg,.gate:focus-visible svg{transform:scale(1.03)}
+.gate:focus-visible{box-shadow:0 0 0 3px #000,0 0 0 5px #fff}
+.spark{fill:var(--gold);stroke:none}
+footer{color:var(--mute);font-size:13px}
+footer a{color:inherit}
+@media(max-width:700px){.gates{grid-template-columns:minmax(0,1fr)}.gate{min-height:52vh}}
+@media(prefers-reduced-motion:reduce){.gate,.gate svg,.gate p{transition:none}#grain{display:none}}
 </style>
-<script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-} }
-</script>
 </head>
 <body>
-<aside id="left">
-  <h1>Atlante di anatomia 3D</h1>
-  <nav id="regions" class="bar" aria-label="Regione"></nav>
-  <fieldset class="layers">
-    <legend class="crumbs">Mostra</legend>
-    <label><input type="checkbox" data-layer="osso" checked> Ossa</label>
-    <label><input type="checkbox" data-layer="muscolo" checked> Muscoli</label>
-    <label><input type="checkbox" data-layer="altro" checked> Altro</label>
-  </fieldset>
-  <input id="q" type="search" placeholder="Cerca osso, muscolo, rilievo…" aria-label="Cerca" autocomplete="off">
-  <div id="tree"></div>
-</aside>
-<main id="view">
-  <div id="tip" role="tooltip"></div>
-  <div id="hint">Trascina per ruotare · rotella per lo zoom · tasto destro per spostare · clic per selezionare · Esc per deselezionare</div>
+<canvas id="grain" aria-hidden="true"></canvas>
+<main>
+  <header>
+    <h1>evrec</h1>
+    <p class="lead">Scegli una porta.</p>
+  </header>
+  <nav class="gates" aria-label="Progetti">
+    <a class="gate" href="anatomia/">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <!-- femore al tratto -->
+        <path d="M78 34c-10-8-26-2-26 12 0 10 8 16 16 17 6 1 10 5 12 10l4 9c3 7 4 14 4 21v38c0 9-2 17-6 24-3 5-8 8-14 9-12 2-18 14-12 23 5 8 17 8 23 1 4-5 10-6 15-3 5 3 11 3 16 0 5-3 11-2 15 3 6 7 18 7 23-1 6-9 0-21-12-23-6-1-11-4-14-9-4-7-6-15-6-24v-38c0-7 1-14 4-21l4-9c2-5 6-9 12-10 8-1 16-7 16-17 0-14-16-20-26-12-6 5-14 7-22 7s-16-2-22-7z" transform="translate(0,-4) rotate(-18 100 100)"/>
+        <path d="M96 70v64M104 70v64" opacity=".45" transform="translate(0,-4) rotate(-18 100 100)"/>
+      </svg>
+      <h2>Atlante di anatomia 3D</h2>
+      <p>Ossa, rilievi e muscoli del sistema muscolo-scheletrico, da esplorare in 3D con una scheda di studio per ogni struttura.</p>
+      <span class="go">Entra →</span>
+    </a>
+    <a class="gate" href="falena/">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <!-- la falena: ali lacere, antenne a pettine, la scintilla -->
+        <path d="M100 70c-18-30-52-44-74-36-8 12-2 34 10 46-10 6-14 22-6 34 14 10 36 6 50-8 6 18 14 28 20 30 6-2 14-12 20-30 14 14 36 18 50 8 8-12 4-28-6-34 12-12 18-34 10-46-22-8-56 6-74 36z"/>
+        <circle cx="58" cy="62" r="9"/><circle cx="142" cy="62" r="9"/>
+        <path d="M46 100l-6 6M58 112l-3 8M154 100l6 6M142 112l3 8" opacity=".6"/>
+        <path d="M96 64c-4-14-12-24-24-28M104 64c4-14 12-24 24-28"/>
+        <path d="M90 52l-6-3M86 46l-6-2M82 41l-6 0M110 52l6-3M114 46l6-2M118 41l6 0" opacity=".7"/>
+        <rect x="92" y="78" width="16" height="30" rx="2"/>
+        <path d="M96 78v30M100 78v30M104 78v30" opacity=".6"/>
+        <ellipse class="spark" cx="100" cy="94" rx="2.6" ry="6"/>
+      </svg>
+      <h2>La Falena del Pleroma</h2>
+      <p>Un personaggio voxel in un costume lacero, con una scintilla dorata chiusa nella gabbia toracica. Avatar 3D interattivo con filtro a 1 bit.</p>
+      <span class="go">Entra →</span>
+    </a>
+  </nav>
+  <footer>Codice MIT · modelli e testi dell'atlante CC BY-SA 4.0 · <a href="https://github.com/evrec/evrec.github.io">sorgente su GitHub</a></footer>
 </main>
-<aside id="right">
-  <div id="card" aria-live="polite"></div>
-  <div class="bar">
-    <button id="hide">Nascondi</button>
-    <button id="iso">Isola</button>
-    <button id="all">Mostra tutto</button>
-  </div>
-  <footer>
-    Modelli 3D: <a href="https://www.z-anatomy.com/">Z-Anatomy</a> (CC BY-SA 4.0), derivati da
-    BodyParts3D © The Database Center for Life Science (CC BY-SA 2.1 Japan). Testi: CC BY-SA 4.0.
-  </footer>
-</aside>
-<script type="module" src="app.js"></script>
+<script>
+{
+const c=document.getElementById('grain'),x=c.getContext('2d');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let w,h,img;
+function size(){w=c.width=Math.ceil(innerWidth/3);h=c.height=Math.ceil(innerHeight/3);img=x.createImageData(w,h);}
+function draw(){
+  const d=img.data;
+  for(let i=0;i<d.length;i+=4){const v=Math.random()<.5?255:0;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;}
+  x.putImageData(img,0,0);
+}
+addEventListener('resize',()=>{size();draw();});size();draw();
+if(!reduce){let last=0;const loop=t=>{if(t-last>90){draw();last=t;}requestAnimationFrame(loop);};requestAnimationFrame(loop);}
+}
+</script>
 </body>
 </html>
