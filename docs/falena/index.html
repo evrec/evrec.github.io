@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La Falena del Pleroma</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Space+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: liturgico, freddo, rovinato — un reperto che parla
+   IDEA: una lastra fotocopiata male di un'icona eretica, con l'unico oro della scintilla
+   PICTURE: la falena voxel a tutto schermo, filtrata a 1 bit, la lanterna dorata e fioca
+   COLOUR and TYPE: solo bianco e nero, più un oro spento; IM Fell English per il nome, Space Grotesk per i controlli
+   LAYOUT: tela piena o 9:16, titolo in alto a sinistra, pannello di controllo scorrevole in basso */
+:root{color-scheme:dark;--bg:#000;--ink:#f2f2f2;--mute:#9a9a9a;--gold:#c89a4a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font:15px/1.45 "Space Grotesk",system-ui,sans-serif}
+#stage{position:fixed;inset:0;margin:auto;width:100%;height:100%}
+body.v916 #stage{height:100%;width:min(100%,calc(100vh*9/16));outline:1px solid #333}
+#c{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#c:active{cursor:grabbing}
+header{position:fixed;top:16px;left:max(3vw,16px);pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+header>*{background:#000;padding:4px 10px}
+h1{font:400 clamp(28px,4vw,46px)/1.05 "IM Fell English",serif;margin:0}
+header p{margin:0;font:italic 16px/1.3 "IM Fell English",serif;color:#ddd;max-width:34ch}
+#panel{position:fixed;left:max(3vw,16px);bottom:16px;width:min(350px,calc(100% - 32px));max-height:calc(100vh - 175px);overflow-y:auto;background:#000;border:1px solid #fff;padding:10px 14px 14px}
+#panel summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:34px}
+#panel summary::-webkit-details-marker{display:none}
+#panel summary::after{content:"+";font-size:20px}
+#panel[open] summary::after{content:"−"}
+h2{font:600 12px "Space Grotesk",sans-serif;color:var(--mute);margin:14px 0 2px;letter-spacing:.02em}
+.row{display:grid;grid-template-columns:100px minmax(0,1fr) 38px;gap:10px;align-items:center;margin-top:4px}
+.row label{font-size:13px;color:var(--mute)}
+.row output{font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:#fff;height:28px}
+.row.gold input{accent-color:var(--gold)}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+button,.file{font:600 13px "Space Grotesk",sans-serif;background:#000;color:#fff;border:1px solid #fff;padding:0 11px;min-height:36px;cursor:pointer;display:inline-flex;align-items:center}
+button[aria-pressed=true]{background:#fff;color:#000}
+button:disabled{opacity:.4;cursor:default}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+.file:focus-within,button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid #fff;outline-offset:3px}
+#vname{font-size:12px;color:var(--mute);margin-top:6px;overflow-wrap:anywhere}
+#meter{height:4px;background:#222;margin-top:8px}#meter i{display:block;height:100%;width:0;background:var(--gold)}
+#hint{position:fixed;right:max(3vw,16px);bottom:18px;font-size:13px;color:#fff;background:#000;padding:4px 10px;pointer-events:none;text-align:right}
+#load{position:fixed;inset:0;display:grid;place-items:center;font:italic 20px "IM Fell English",serif;background:#000;color:#ddd;z-index:5}
+#load[hidden]{display:none}
+body.clean header,body.clean #panel,body.clean #hint{display:none}
+body.clean #c{cursor:none}
+body.clean.v916 #stage{outline:0}
+@media(max-width:600px){#hint{display:none}header p{display:none}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" aria-label="3D voxel model of the Pleroma Moth, drag to rotate"></canvas></div>
+<div id="load">kindling the spark…</div>
+<header>
+  <h1>La Falena del Pleroma</h1>
+  <p>It seeks a light it will never reach, and burns away trying.</p>
+</header>
+<details id="panel" open>
+  <summary>Controls</summary>
+  <h2>Avatar</h2>
+  <div class="btns" role="group" aria-label="Framing">
+    <button id="fFull" aria-pressed="false">Full body</button>
+    <button id="fBust" aria-pressed="true">Bust</button>
+    <button id="b916" aria-pressed="true">9:16 format</button>
+  </div>
+  <h2>Camera</h2>
+  <div class="row"><label for="camH">Height</label><input id="camH" type="range" min="-70" max="70" step="1" value="0"><output id="camHO"></output></div>
+  <div class="row"><label for="camT">Tilt</label><input id="camT" type="range" min="-60" max="60" step="1" value="2"><output id="camTO"></output></div>
+  <div class="row"><label for="camZ">Distance</label><input id="camZ" type="range" min="50" max="400" step="1" value="150"><output id="camZO"></output></div>
+  <div class="btns">
+    <button id="cDown" aria-label="Move camera down">▼ Down</button>
+    <button id="cUp" aria-label="Move camera up">▲ Up</button>
+    <button id="bReset">Front view</button>
+  </div>
+  <h2>Background</h2>
+  <div class="btns" role="group" aria-label="Background">
+    <button data-bg="0" aria-pressed="true">Grimy</button>
+    <button data-bg="1" aria-pressed="false">White</button>
+    <button data-bg="2" aria-pressed="false">Chroma green</button>
+  </div>
+  <div class="btns">
+    <label class="file">Load your voice<input id="audioIn" type="file" accept="audio/*"></label>
+    <button id="bPlay" disabled>Play</button>
+  </div>
+  <div id="vname">With a voice loaded, the head moves as you speak, the flame pulses and the image corrupts.</div>
+  <div id="meter"><i></i></div>
+  <div class="btns"><button id="bClean">Hide interface to record</button></div>
+
+  <h2>Corruption</h2>
+  <div class="row"><label for="thr">Threshold</label><input id="thr" type="range" min="0.15" max="0.85" step="0.01" value="0.42"><output id="thrO"></output></div>
+  <div class="row"><label for="grain">Grain</label><input id="grain" type="range" min="0" max="0.8" step="0.01" value="0.30"><output id="grainO"></output></div>
+  <div class="row"><label for="expo">Exposure</label><input id="expo" type="range" min="0.5" max="2.4" step="0.01" value="1.25"><output id="expoO"></output></div>
+  <div class="row"><label for="glitch">Glitch</label><input id="glitch" type="range" min="0" max="1" step="0.01" value="0.25"><output id="glitchO"></output></div>
+  <div class="row"><label for="px">Grain size</label><input id="px" type="range" min="1" max="4" step="1" value="2"><output id="pxO"></output></div>
+  <div class="row gold"><label for="gold">Golden light</label><input id="gold" type="range" min="0" max="1" step="0.01" value="0.35"><output id="goldO"></output></div>
+  <div class="btns">
+    <button id="bFilter" aria-pressed="true">1-bit filter</button>
+    <button id="bInv" aria-pressed="false">Negative</button>
+    <button id="bRot" aria-pressed="false">Auto-rotate</button>
+  </div>
+  <h2>Voxel detail</h2>
+  <div class="btns" role="group" aria-label="Detail">
+    <button data-res="2" aria-pressed="false">Low</button>
+    <button data-res="3" aria-pressed="true">Medium</button>
+    <button data-res="4" aria-pressed="false">High</button>
+  </div>
+</details>
+<div id="hint">drag: rotate · right-drag, shift+drag or ↑↓: move up/down · wheel/pinch: zoom · H or double-click: interface</div>
+<audio id="aud" preload="auto"></audio>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>// La Falena del Pleroma — generatore voxel procedurale (personaggio originale)
+(function (root) {
+  const PALETTE = {
+    1: [0x8c, 0x84, 0x7a],  // feltro
+    2: [0x4b, 0x45, 0x41],  // feltro scuro
+    3: [0xcf, 0xc8, 0xba],  // pelliccia chiara
+    4: [0xec, 0xe5, 0xd2],  // osso
+    5: [0xb8, 0xae, 0x96],  // osso in ombra
+    6: [0x17, 0x17, 0x1c],  // occhio composto
+    7: [0x5d, 0x62, 0x70],  // faccette
+    8: [0x2b, 0x2b, 0x2e],  // ferro della lanterna
+    9: [0xf0, 0xcf, 0x86],  // fiamma, nucleo dorato
+    10: [0xb8, 0x80, 0x30], // fiamma esterna, oro spento
+    11: [0xa3, 0x9a, 0x8c], // ala
+    12: [0x3b, 0x36, 0x33], // disegno ala
+    13: [0x1b, 0x18, 0x16], // bruciato
+    14: [0xe9, 0xe4, 0xda], // filo
+    15: [0xd9, 0xcf, 0xae], // cera colata
+    16: [0x5a, 0x22, 0x1c]  // macchia secca
+  };
+  const EMISSIVE = { 9: true, 10: true };
+
+  function generateMoth(S) {
+    S = S || 2;
+    const V = new Map(), PM = new Map(); let part = 0;
+    const K = (x, y, z) => ((x + 512) * 2048 + (y + 512)) * 2048 + (z + 512);
+    const get = (i, j, k) => V.get(K(i, j, k));
+
+    function hash(x, y, z) {
+      let n = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(z | 0, 1274126177);
+      n = Math.imul(n ^ (n >>> 13), 1274126177); n ^= n >>> 16;
+      return (n >>> 0) / 4294967296;
+    }
+    function vn(x, y, z) {
+      const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+      const xf = x - xi, yf = y - yi, zf = z - zi;
+      const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+      const L = (a, b, t) => a + (b - a) * t, c = (i, j, k) => hash(xi + i, yi + j, zi + k);
+      return L(L(L(c(0, 0, 0), c(1, 0, 0), u), L(c(0, 1, 0), c(1, 1, 0), u), v),
+               L(L(c(0, 0, 1), c(1, 0, 1), u), L(c(0, 1, 1), c(1, 1, 1), u), v), w);
+    }
+    const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const len = a => Math.sqrt(dot(a, a));
+    const norm = a => mul(a, 1 / (len(a) || 1));
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+    // fn(x,y,z,i,j,k) -> materiale (>0), 0 = cancella, null = ignora
+    function box(x0, x1, y0, y1, z0, z1, fn) {
+      const a = Math.floor(Math.min(x0, x1) * S), b = Math.ceil(Math.max(x0, x1) * S);
+      const c = Math.floor(Math.min(y0, y1) * S), d = Math.ceil(Math.max(y0, y1) * S);
+      const e = Math.floor(Math.min(z0, z1) * S), f = Math.ceil(Math.max(z0, z1) * S);
+      for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) for (let k = e; k <= f; k++) {
+        const r = fn((i + 0.5) / S, (j + 0.5) / S, (k + 0.5) / S, i, j, k);
+        if (r == null) continue;
+        const kk = K(i, j, k);
+        if (r === 0) { V.delete(kk); PM.delete(kk); } else { V.set(kk, r); PM.set(kk, part); }
+      }
+    }
+    const pick = (m, x, y, z, t, i, j, k) => typeof m === 'function' ? m(x, y, z, t, i, j, k) : m;
+
+    function ell(c, r, m, fuzz, nf) {
+      fuzz = fuzz || 0; nf = nf || 0.5; const g = 1 + fuzz;
+      box(c[0] - r[0] * g, c[0] + r[0] * g, c[1] - r[1] * g, c[1] + r[1] * g, c[2] - r[2] * g, c[2] + r[2] * g,
+        (x, y, z, i, j, k) => {
+          const dx = (x - c[0]) / r[0], dy = (y - c[1]) / r[1], dz = (z - c[2]) / r[2];
+          const t = dx * dx + dy * dy + dz * dz;
+          const lim = 1 + (fuzz ? fuzz * (vn(x * nf + 11, y * nf, z * nf) - 0.5) * 2 : 0);
+          return t <= lim ? pick(m, x, y, z, t, i, j, k) : null;
+        });
+    }
+    const ball = (p, r, m) => ell(p, [r, r, r], m);
+
+    function cap(a, b, r0, r1, m, fuzz, nf) {
+      fuzz = fuzz || 0; nf = nf || 0.6;
+      const R = Math.max(r0, r1) * (1 + fuzz) + 0.5, ab = sub(b, a), L2 = dot(ab, ab);
+      box(Math.min(a[0], b[0]) - R, Math.max(a[0], b[0]) + R, Math.min(a[1], b[1]) - R, Math.max(a[1], b[1]) + R,
+        Math.min(a[2], b[2]) - R, Math.max(a[2], b[2]) + R, (x, y, z, i, j, k) => {
+          const ap = [x - a[0], y - a[1], z - a[2]];
+          const t = Math.max(0, Math.min(1, dot(ap, ab) / L2));
+          const q = sub(ap, mul(ab, t)), d = len(q), rr = r0 + (r1 - r0) * t;
+          const lim = rr * (1 + (fuzz ? fuzz * (vn(x * nf + 5, y * nf, z * nf) - 0.5) * 2 : 0));
+          return d <= lim ? pick(m, x, y, z, { t, d, rr }, i, j, k) : null;
+        });
+    }
+    function bezier(P, t) {
+      const u = 1 - t;
+      return add(add(mul(P[0], u * u * u), mul(P[1], 3 * u * u * t)), add(mul(P[2], 3 * u * t * t), mul(P[3], t * t * t)));
+    }
+
+    // ---------- ALI (dietro al corpo) ----------
+    for (const s of [-1, 1]) {
+      const root = [s * 6, 68, -8];
+      const wings = [
+        { c: [s * 21, 78], a: 17, b: 10.5, ang: 28 * Math.PI / 180 },
+        { c: [s * 17, 57], a: 12.5, b: 9, ang: -22 * Math.PI / 180 }
+      ];
+      box(s * 4, s * 39, 42, 98, -18, -7, (x, y, z) => {
+        const ax = Math.abs(x);
+        const zp = -8.5 - 0.22 * (ax - 6);
+        if (Math.abs(z - zp) > 0.4) return null;
+        let best = 9, wi = -1;
+        wings.forEach((w, n) => {
+          const dx = (ax - Math.abs(w.c[0])), dy = (y - w.c[1]);
+          const ca = Math.cos(w.ang), sa = Math.sin(w.ang);
+          const u = dx * ca + dy * sa, v = -dx * sa + dy * ca;
+          const m = (u * u) / (w.a * w.a) + (v * v) / (w.b * w.b);
+          if (m < best) { best = m; wi = n; }
+        });
+        if (ax < 7) return null;
+        const rag = 1 - 0.38 * vn(x * 0.32, y * 0.32, 1.7) - 0.12 * hash(Math.round(x * S), Math.round(y * S), 3);
+        if (best > rag) return null;
+        const hole = vn(x * 0.22 + 7, y * 0.22, 4.2);
+        if (hole > 0.74) return null;
+        if (hole > 0.66 || best > rag - 0.07) return hash(Math.round(x * 9), Math.round(y * 9), 1) < 0.7 ? 13 : 2;
+        // ocello sull'ala anteriore
+        if (wi === 0) {
+          const e = Math.hypot(ax - 23, y - 80);
+          if (e < 1.5) return 3; if (e < 3.3) return 12; if (e < 4.2) return 3;
+        }
+        // nervature
+        const ang = Math.atan2(y - root[1], ax - 6);
+        const fv = Math.abs(((ang * 7 / Math.PI) % 1 + 1) % 1 - 0.5);
+        if (Math.hypot(ax - 6, y - root[1]) > 4 && fv > 0.455) return 12;
+        if (best > 0.78) return 2;
+        return vn(x * 0.5, y * 0.5, 9) > 0.62 ? 1 : 11;
+      });
+    }
+
+    // ---------- GAMBE ----------
+    for (const s of [-1, 1]) {
+      cap([s * 5.5, 41, 0], [s * 6.5, 22, 1.5], 4.3, 3.6, 1, 0.12);
+      cap([s * 6.5, 22, 1.5], [s * 6.5, 5, 0.5], 3.6, 3.0, 1, 0.12);
+      ell([s * 6.5, 2.5, 2.5], [4, 2.5, 6], 2, 0.1);
+    }
+    // ginocchio sinistro strappato: rotula
+    ell([-6.5, 22, 4.6], [2.3, 2.3, 2.2], 0);
+    ell([-6.5, 22, 2.6], [2.4, 2.4, 1.6], 2);
+    ell([-6.5, 22, 3.2], [1.5, 1.8, 1.3], 4);
+    box(-9.5, -3.5, 19, 25, 2, 6, (x, y, z, i, j, k) => {
+      const v = get(i, j, k); if (v !== 1) return null;
+      return Math.hypot(x + 6.5, y - 22) < 3.4 ? 13 : null;
+    });
+
+    // ---------- ADDOME a segmenti ----------
+    ell([0, 45, -1], [10, 9, 8.5], (x, y) => (Math.floor((y + 0.3) / 2.6) % 2 ? 1 : 2), 0.1, 0.7);
+
+    // ---------- TORACE con cavità ----------
+    ell([0, 60, 0], [12, 13, 9.5], (x, y, z, t) => (t < 0.62 ? 2 : 1), 0.1, 0.6);
+    ell([0, 60, 0.5], [9, 10.5, 7], 0);
+    box(-13, 13, 46, 74, 0, 11, (x, y, z, i, j, k) => {
+      if (!get(i, j, k)) return null;
+      const hm = (x / 7.5) ** 2 + ((y - 60.5) / 9.5) ** 2;
+      const lim = 1 + 0.55 * (vn(x * 0.45, y * 0.45, 3) - 0.5) * 2;
+      if (z > 1.5 && hm < lim) return 0;
+      if (hm < lim * 1.5) return hash(i, j, k) < 0.6 ? 13 : 2;
+      return null;
+    });
+    // colonna vertebrale
+    for (let y = 47; y <= 73; y += 1.6) ell([0, y, -5.6], [1.3, 0.65, 1.1], 5);
+    // costole
+    for (const yk of [53.5, 56.5, 59.5, 62.5, 65.5]) {
+      for (const s of [-1, 1]) {
+        for (let p = -Math.PI / 2; p <= Math.PI * 0.24; p += 0.05) {
+          const x = s * 8.2 * Math.cos(p), z = 6.3 * Math.sin(p) - 0.2;
+          const y = yk - 1.6 * (p + Math.PI / 2) / Math.PI;
+          ball([x, y, z], 0.55, (xx, yy, zz) => (zz < -2 ? 5 : 4));
+        }
+      }
+    }
+    // lanterna-gabbia
+    const LC = [0, 60, 1.5];
+    for (let a = 0; a < 6; a++) {
+      const an = a * Math.PI / 3 + 0.3;
+      cap([LC[0] + 3.6 * Math.cos(an), 53, LC[2] + 3.6 * Math.sin(an)], [LC[0] + 3.6 * Math.cos(an), 67, LC[2] + 3.6 * Math.sin(an)], 0.38, 0.38, 8);
+    }
+    for (const ry of [53, 60, 67]) {
+      for (let a = 0; a < Math.PI * 2; a += 0.08) ball([3.6 * Math.cos(a), ry, LC[2] + 3.6 * Math.sin(a)], 0.42, 8);
+    }
+    ell([0, 52.6, LC[2]], [4.1, 0.6, 4.1], 8);
+    ell([0, 67.6, LC[2]], [3.9, 1.8, 3.9], (x, y) => (y < 67.6 ? null : 8));
+    for (let a = 0; a < Math.PI * 2; a += 0.15) ball([0, 70.2 + 1.1 * Math.sin(a), LC[2] + 1.1 * Math.cos(a)], 0.35, 8);
+    // fiamma pilota: la scintilla
+    ell([0, 54.2, LC[2]], [0.5, 1.2, 0.5], 13);
+    part = 2;
+    ell([0, 59, LC[2]], [1.8, 3.6, 1.8], (x, y, z, t) => (t < 0.38 ? 9 : 10));
+    ell([0.3, 63.2, LC[2]], [0.8, 1.4, 0.8], 10);
+    part = 0;
+    // cera colata dalla lanterna e dal bordo dello squarcio
+    for (const [dx, L0] of [[-5.2, 3.5], [-2.4, 5.5], [1.6, 2.5], [4.6, 4.8], [-0.4, 3]]) {
+      const y0 = 51.2, zs = (yy) => 9.5 * Math.sqrt(Math.max(0, 1 - (dx / 12) ** 2 - ((yy - 60) / 13) ** 2)) + 0.15;
+      for (let q = 0; q < L0; q += 0.2) ball([dx + Math.sin(q * 1.3 + dx) * 0.15, y0 - q, zs(y0 - q)], 0.42 - q * 0.03, 15);
+      ball([dx, y0 - L0, zs(y0 - L0)], 0.55, 15);
+    }
+
+
+    // ---------- COLLARE di pelliccia ----------
+    ell([0, 71.8, -0.5], [14, 4.4, 11.5], 3, 0.75, 1.1);
+    for (let a = 0; a < 16; a++) {
+      const an = a / 16 * Math.PI * 2 + 0.2, Ln = 1.5 + 5 * hash(a, 4, 1);
+      const bx = Math.cos(an) * 12.8, bz = -0.5 + Math.sin(an) * 10.4;
+      if (bz < -6) continue;
+      for (let q = 0; q < Ln; q += 0.2) ball([bx + Math.sin(q + a) * 0.2, 68.2 - q, bz], 0.22, a % 3 ? 3 : 14);
+    }
+
+
+    // ---------- TESTA ----------
+    part = 1;
+    ell([0, 81, 1], [8.5, 8.5, 8], (x, y, z) => (vn(x * 0.9, y * 0.9, z * 0.9) > 0.7 ? 1 : 3), 0.3, 1.0);
+    for (const s of [-1, 1]) {
+      ell([s * 5, 82, 5.6], [4, 5, 3.8], (x, y, z, t, i, j, k) => {
+        const pp = Math.hypot(x - s * 4.6, y - 81.6);
+        if (pp < 1.05) return 13;            // pseudopupilla: il punto che ti fissa
+        if (pp < 1.7) return 7;
+        return ((i + j) % 3 === 0 && k % 2 === 0) || (s * x > 5.6 && y > 83.5 && t > 0.6) ? 7 : 6;
+      });
+    }
+    // cuciture della maschera
+    box(-0.4, 0.4, 86, 90.5, 0, 10, (x, y, z, i, j, k) => {
+      const zs = 1 + 8 * Math.sqrt(Math.max(0, 1 - ((y - 81) / 8.5) ** 2));
+      return Math.abs(z - zs) < 0.7 && j % 2 === 0 ? 14 : null;
+    });
+    // squarcio sulla fronte: sotto la pelliccia, il cranio
+    ell([-3, 87.6, 5.8], [3.1, 2.3, 2.2], 0, 0.35, 1.4);
+    ell([-3, 87.4, 3.4], [3.6, 2.8, 2.1], (x, y) => (Math.abs(Math.sin(x * 2.6 + y * 1.7)) < 0.12 ? 13 : 4));
+    box(-8, 2, 83, 92, 2, 10, (x, y, z, i, j, k) => {
+      const v = get(i, j, k); if (v !== 1 && v !== 3) return null;
+      const e = ((x + 3) / 3.1) ** 2 + ((y - 87.6) / 2.3) ** 2;
+      return e < 2.0 ? (hash(i, j, k) < 0.5 ? 13 : 16) : null;
+    });
+    for (const sx of [-5.2, -3.8, -2.4, -1]) cap([sx, 89.7, 5.0], [sx + 0.3, 85.5, 5.8], 0.2, 0.2, 14);
+    // proboscide arrotolata
+    cap([0, 77, 7.6], [0, 75.8, 9.2], 0.45, 0.45, 2);
+    for (let t = 0; t < Math.PI * 3.2; t += 0.04) {
+      const r = 2.4 * (1 - t / (Math.PI * 3.7));
+      ball([r * Math.sin(t), 73.4 + r * Math.cos(t), 9.2 + t * 0.05], 0.42, 2);
+    }
+    // antenne bipettinate (a pettine, verso l'esterno)
+    for (const s of [-1, 1]) {
+      const P = [[s * 2.5, 88.5, 4], [s * 6.5, 95, 7], [s * 13.5, 96, 9.5], [s * 17, 90.5, 10.5]];
+      let prev = bezier(P, 0);
+      for (let n = 0; n <= 60; n++) {
+        const u = n / 60, p = bezier(P, u);
+        ball(p, 0.5, 2);
+        if (n % 2 === 0 && n > 2) {
+          const T = norm(sub(p, prev));
+          const N = norm(cross(T, [0, 0, 1]));
+          const Lb = 0.6 + 2.8 * Math.sin(Math.PI * Math.min(1, u * 1.15));
+          for (const sg of [-1, 1]) {
+            if (hash(n, sg + 3, s + 7) < 0.13) continue; // barbe spezzate
+            const dir = norm(add(mul(N, sg), mul(T, 0.55)));
+            for (let q = 0.5; q <= Lb; q += 0.35) ball(add(p, mul(dir, q)), 0.3, n % 6 === 0 ? 1 : 3);
+          }
+        }
+        prev = p;
+      }
+    }
+
+    part = 0;
+    // ---------- BRACCIO SINISTRO (ancora in costume) ----------
+    cap([-11.5, 68, 0], [-14.5, 54, 2.5], 3.6, 3.2, 1, 0.12);
+    cap([-14.5, 54, 2.5], [-14, 42, 4.5], 3.2, 2.8, 1, 0.12);
+    ell([-14, 39.4, 5], [2.7, 3.3, 2.3], 2, 0.1);
+    for (const o of [-1.4, 0, 1.4]) ell([-14 + o, 36.6, 5.4], [0.9, 1.4, 0.9], 2);
+
+    // ---------- BRACCIO DESTRO: dal costume all'osso ----------
+    const SH = [11.5, 68, 0], E = [21, 74, 6], W = [25, 96.5, 10];
+    cap(SH, E, 3.6, 3.3, 1, 0.12);
+    const d = norm(sub(W, E)), FL = len(sub(W, E));
+    const p1 = norm(cross(d, [0, 0, 1])), p2 = norm(cross(d, p1)); // p2 ~ verso il retro
+    // ossa: ulna e radio
+    const bone = (x, y, z) => {
+      const rel = dot(sub([x, y, z], E), p2);
+      return rel > 0.3 ? 5 : 4;
+    };
+    const U0 = add(add(E, mul(p1, 0.9)), mul(p2, 0.2)), U1 = add(W, mul(p1, 1.0));
+    const R0 = add(E, mul(p1, -0.7)), R1 = add(W, mul(p1, -1.2));
+    cap(U0, add(mul(add(U0, U1), 0.5), mul(p1, 0.25)), 0.8, 0.65, bone);
+    cap(add(mul(add(U0, U1), 0.5), mul(p1, 0.25)), U1, 0.65, 0.55, bone);
+    cap(R0, R1, 0.55, 0.85, bone);
+    ball(add(add(E, mul(d, -0.6)), mul(p1, 0.9)), 1.3, bone); // olecrano
+    ball(U1, 0.95, bone); ball(R1, 1.1, bone);
+    // manica: guscio cavo, bordo sfrangiato e tarlato
+    const cutAt = (x, y, z) => 0.17 + 0.26 * vn(x * 0.7, y * 0.7, z * 0.7);
+    cap(E, W, 3.3, 2.6, (x, y, z, inf) => {
+      const cut = cutAt(x, y, z);
+      if (inf.t > cut) return null;
+      const shrink = 1 - 0.3 * Math.max(0, (inf.t - 0.08) / (cut - 0.08 + 1e-6));
+      if (inf.d > inf.rr * shrink || inf.d < inf.rr * shrink - 0.95) return null;
+      if (inf.t > 0.1 && vn(x * 1.1 + 3, y * 1.1, z * 1.1) > 0.69) return null; // buchi
+      if (inf.t > cut - 0.07) return hash(Math.round(x * 7), Math.round(y * 7), Math.round(z * 7)) < 0.55 ? 13 : 2;
+      return 1;
+    }, 0.08, 0.8);
+    // brandelli che pendono dal bordo
+    for (let a = 0; a < 7; a++) {
+      const an = a * 0.9 + 0.4;
+      const radial = add(mul(p1, Math.cos(an)), mul(p2, Math.sin(an)));
+      let p = add(add(E, mul(d, FL * (0.2 + 0.05 * hash(a, 1, 2)))), mul(radial, 2.6));
+      const down = norm(add(mul(radial, 0.55), [0, -1, 0.15]));
+      const Ln = 2.5 + 4.5 * hash(a, 9, 4);
+      for (let q = 0; q < Ln; q += 0.4) {
+        const sway = Math.sin(q * 0.9 + a) * 0.35;
+        const pt = add(add(p, mul(down, q)), mul(p1, sway));
+        ball(pt, 0.42, q > Ln - 0.9 ? 13 : 2);
+      }
+    }
+    // fili che avvolgono le ossa (transizione morbida)
+    for (let t = 0.2; t < 0.5; t += 0.004) {
+      const an = t * 26;
+      const r = 1.85;
+      ball(add(add(E, mul(d, FL * t)), add(mul(p1, Math.cos(an) * r), mul(p2, Math.sin(an) * r))), 0.28, 14);
+    }
+    // ciuffi di feltro rimasti incollati all'osso
+    for (let a = 0; a < 5; a++) {
+      const t = 0.42 + 0.2 * hash(a, 3, 3), an = hash(a, 5, 5) * 6.28;
+      ell(add(add(E, mul(d, FL * t)), add(mul(p1, Math.cos(an) * 1.2), mul(p2, Math.sin(an) * 1.2))),
+        [0.9, 0.9, 0.9], hash(a, 2, 2) < 0.5 ? 1 : 2, 0.5, 1.5);
+    }
+    // mano scheletrica protesa verso la luce
+    const C = add(W, mul(d, 1.3));
+    for (let n = 0; n < 7; n++) {
+      ball(add(add(C, mul(p1, -1.3 + (n % 4) * 0.85)), mul(d, n < 4 ? -0.35 : 0.55)), 0.62, bone);
+    }
+    const ML = [4.0, 4.4, 4.2, 3.7], PL = [[2.7, 1.8, 1.3], [3.0, 2.0, 1.4], [2.9, 1.9, 1.3], [2.4, 1.6, 1.2]];
+    for (let f = 0; f < 4; f++) {
+      const o = -1.5 + f * 1.0;
+      let base = add(add(C, mul(d, 0.9)), mul(p1, o));
+      let dir = norm(add(d, mul(p1, o * 0.14)));
+      let tip = add(base, mul(dir, ML[f]));
+      cap(base, tip, 0.42, 0.36, bone); ball(tip, 0.55, bone);
+      const segs = PL[f], rads = [0.38, 0.33, 0.28];
+      for (let sgi = 0; sgi < 3; sgi++) {
+        dir = norm(add(dir, mul(p2, -0.38 - f * 0.03)));
+        const nt = add(tip, mul(dir, segs[sgi]));
+        cap(tip, nt, rads[sgi], rads[sgi] * 0.9, bone);
+        ball(nt, rads[sgi] * 1.3, bone);
+        tip = nt;
+      }
+    }
+    // pollice
+    let tb = add(add(C, mul(p1, -1.8)), mul(d, 0.1));
+    let tdir = norm(add(add(mul(p1, -0.8), mul(d, 0.6)), mul(p2, -0.3)));
+    for (const [Lt, rt] of [[2.4, 0.42], [1.8, 0.36], [1.3, 0.3]]) {
+      const nt = add(tb, mul(tdir, Lt));
+      cap(tb, nt, rt, rt * 0.9, bone); ball(nt, rt * 1.3, bone);
+      tb = nt; tdir = norm(add(tdir, add(mul(d, 0.35), mul(p2, -0.2))));
+    }
+
+    // ---------- LA LUCE DEL PLEROMA (irraggiungibile) ----------
+    part = 3;
+    const LP = [31, 112, 14];
+    ell(LP, [1.6, 1.6, 1.6], 14);
+    for (let n = 0; n < 40; n++) {
+      const a = hash(n, 1, 9) * 6.283, b = hash(n, 2, 9) * 3.14, r = 3 + hash(n, 3, 9) * 6;
+      ball(add(LP, [r * Math.cos(a) * Math.sin(b), r * Math.cos(b), r * Math.sin(a) * Math.sin(b)]), 0.3, 14);
+    }
+
+    // ---------- uscita ----------
+    part = 0;
+    const KEYS = [...V.keys()];
+
+    // mesh: solo facce esposte, occlusione ambientale per vertice, sporco e variazione per voxel
+    function buildMesh(partSet) {
+      const occ = (i, j, k, p) => { const kk = K(i, j, k); return V.has(kk) && PM.get(kk) === p ? 1 : 0; };
+      const sel = [];
+      for (const kk of KEYS) if (partSet.has(PM.get(kk))) sel.push(kk);
+      const dec = kk => [Math.floor(kk / (2048 * 2048)) - 512, (Math.floor(kk / 2048) % 2048) - 512, (kk % 2048) - 512];
+      let faces = 0;
+      const DIRS = [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]];
+      for (const kk of sel) {
+        const c = dec(kk), p = PM.get(kk);
+        for (const [a, sg] of DIRS) { const n = c.slice(); n[a] += sg; if (!occ(n[0], n[1], n[2], p)) faces++; }
+      }
+      const pos = new Float32Array(faces * 12), nor = new Int8Array(faces * 12), col = new Uint8Array(faces * 12);
+      const idx = new Uint32Array(faces * 6);
+      const AOL = [0.42, 0.62, 0.8, 1];
+      let f = 0;
+      for (const kk of sel) {
+        const c = dec(kk), p = PM.get(kk), m = V.get(kk);
+        const base = PALETTE[m];
+        const wx = (c[0] + 0.5) / S, wy = (c[1] + 0.5) / S, wz = (c[2] + 0.5) / S;
+        let tone = 0.9 + 0.18 * hash(c[0], c[1], c[2]);
+        if (m === 1 || m === 2 || m === 3 || m === 11) {
+          const grime = vn(wx * 0.35, wy * 0.35, wz * 0.35);
+          tone *= 0.72 + 0.4 * grime;
+          tone *= 0.72 + 0.28 * Math.min(1, Math.max(0, wy / 60)); // più sporco in basso
+          if (grime > 0.8 && m !== 11) tone *= 0.7;
+        }
+        if (m === 4 || m === 5) tone *= 0.85 + 0.2 * vn(wx * 1.5, wy * 1.5, wz * 1.5);
+        for (const [a, sg] of DIRS) {
+          const n = c.slice(); n[a] += sg;
+          if (occ(n[0], n[1], n[2], p)) continue;
+          const u = (a + 1) % 3, v = (a + 2) % 3;
+          const corners = sg > 0 ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [[0, 0], [0, 1], [1, 1], [1, 0]];
+          const ao = [];
+          corners.forEach(([cu, cv], q) => {
+            const P = [c[0], c[1], c[2]];
+            P[a] += sg > 0 ? 1 : 0; P[u] += cu; P[v] += cv;
+            const o = f * 12 + q * 3;
+            pos[o] = P[0] / S; pos[o + 1] = P[1] / S; pos[o + 2] = P[2] / S;
+            nor[o] = 0; nor[o + 1] = 0; nor[o + 2] = 0; nor[o + a] = sg * 127;
+            const du = cu ? 1 : -1, dv = cv ? 1 : -1;
+            const b1 = n.slice(); b1[u] += du;
+            const b2 = n.slice(); b2[v] += dv;
+            const b3 = n.slice(); b3[u] += du; b3[v] += dv;
+            const s1 = occ(b1[0], b1[1], b1[2], p), s2 = occ(b2[0], b2[1], b2[2], p), s3 = occ(b3[0], b3[1], b3[2], p);
+            const lv = s1 && s2 ? 0 : 3 - (s1 + s2 + s3);
+            ao.push(lv);
+            const kf = (EMISSIVE[m] ? 1 : AOL[lv]) * tone;
+            col[o] = Math.min(255, base[0] * kf); col[o + 1] = Math.min(255, base[1] * kf); col[o + 2] = Math.min(255, base[2] * kf);
+          });
+          const b = f * 4, io = f * 6;
+          if (ao[0] + ao[2] > ao[1] + ao[3]) { idx.set([b, b + 1, b + 2, b, b + 2, b + 3], io); }
+          else { idx.set([b + 1, b + 2, b + 3, b + 1, b + 3, b], io); }
+          f++;
+        }
+      }
+      return { pos, nor, col, idx, faces };
+    }
+    return { S, count: V.size, buildMesh };
+  }
+
+  const api = { generateMoth, PALETTE, EMISSIVE };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.MothGen = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const canvas=$('c'),stage=$('stage'),loadEl=$('load');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(30,1,1,1000);
+const pivot=new THREE.Group();scene.add(pivot);
+const OY=-58,NECK=[0,74,0],LAMP=[0,59,1.5],LP=[31,112,14];
+
+// sfondi
+const bc=document.createElement('canvas');bc.width=4;bc.height=256;
+{const bx=bc.getContext('2d'),gr=bx.createLinearGradient(0,0,0,256);
+gr.addColorStop(0,'#121212');gr.addColorStop(.38,'#474747');gr.addColorStop(.7,'#979797');gr.addColorStop(1,'#bbbbbb');bx.fillStyle=gr;bx.fillRect(0,0,4,256);}
+const BG=[new THREE.CanvasTexture(bc),new THREE.Color(0xd8d8d8),null];
+let bgMode=0;scene.background=BG[0];
+
+// luci: chiave fredda, controluce, e la scintilla dorata fioca
+scene.add(new THREE.HemisphereLight(0xdedede,0x1c1c1c,0.5));
+const key=new THREE.DirectionalLight(0xffffff,0.72);key.position.set(60,120,90);scene.add(key);
+const rim=new THREE.DirectionalLight(0xffffff,0.4);rim.position.set(-80,40,-60);scene.add(rim);
+const lantern=new THREE.PointLight(0xffc46b,0.9,22,1.6);lantern.position.set(LAMP[0],LAMP[1]+OY,LAMP[2]+1.5);pivot.add(lantern);
+const pleroma=new THREE.PointLight(0xffffff,1.3,90);pleroma.position.set(LP[0],LP[1]+OY,LP[2]);pivot.add(pleroma);
+
+const {generateMoth}=window.MothGen;
+const matSolid=new THREE.MeshLambertMaterial({vertexColors:true});
+const matGlow=new THREE.MeshBasicMaterial({vertexColors:true});
+const matBlack=new THREE.MeshBasicMaterial({color:0x000000});
+const parts={};
+const headG=new THREE.Group(),flameG=new THREE.Group(),lightG=new THREE.Group(),bodyG=new THREE.Group();
+headG.position.set(NECK[0],NECK[1]+OY,NECK[2]);flameG.position.set(LAMP[0],LAMP[1]+OY,LAMP[2]);lightG.position.set(LP[0],LP[1]+OY,LP[2]);
+bodyG.position.set(0,OY,0);
+pivot.add(bodyG,headG,flameG,lightG);
+function geomFrom(m,off){
+  const g=new THREE.BufferGeometry();
+  if(off){for(let i=0;i<m.pos.length;i+=3){m.pos[i]-=off[0];m.pos[i+1]-=off[1];m.pos[i+2]-=off[2];}}
+  g.setAttribute('position',new THREE.BufferAttribute(m.pos,3));
+  g.setAttribute('normal',new THREE.BufferAttribute(m.nor,3,true));
+  g.setAttribute('color',new THREE.BufferAttribute(m.col,3,true));
+  g.setIndex(new THREE.BufferAttribute(m.idx,1));
+  g.computeBoundingSphere();return g;
+}
+function build(S){
+  for(const k in parts){parts[k].parent.remove(parts[k]);parts[k].geometry.dispose();}
+  const g=generateMoth(S);
+  parts.body=new THREE.Mesh(geomFrom(g.buildMesh(new Set([0]))),matSolid);bodyG.add(parts.body);
+  parts.head=new THREE.Mesh(geomFrom(g.buildMesh(new Set([1])),NECK),matSolid);headG.add(parts.head);
+  parts.flame=new THREE.Mesh(geomFrom(g.buildMesh(new Set([2])),LAMP),matGlow);flameG.add(parts.flame);
+  parts.light=new THREE.Mesh(geomFrom(g.buildMesh(new Set([3])),LP),matGlow);lightG.add(parts.light);
+}
+
+// polvere e cenere che salgono verso la luce
+const NP=700,pp=new Float32Array(NP*3),pv=new Float32Array(NP);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+function seedP(i,anyY){pp[i*3]=rnd(-40,45);pp[i*3+1]=anyY?rnd(-60,70):-60;pp[i*3+2]=rnd(-25,30);pv[i]=rnd(1.5,5);}
+for(let i=0;i<NP;i++)seedP(i,true);
+const pGeo=new THREE.BufferGeometry();pGeo.setAttribute('position',new THREE.BufferAttribute(pp,3));
+const dust=new THREE.Points(pGeo,new THREE.PointsMaterial({color:0xcfcfcf,size:0.55}));pivot.add(dust);
+
+// passaggi di rendering
+const rt=new THREE.WebGLRenderTarget(2,2),rtG=new THREE.WebGLRenderTarget(2,2);
+const post=new THREE.ShaderMaterial({
+  uniforms:{tD:{value:rt.texture},tG:{value:rtG.texture},res:{value:new THREE.Vector2(2,2)},time:{value:0},thr:{value:.42},grain:{value:.3},expo:{value:1.25},glitch:{value:.25},px:{value:2},on:{value:1},inv:{value:0},gold:{value:.35},bg:{value:0}},
+  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`uniform sampler2D tD,tG;uniform vec2 res;uniform float time,thr,grain,expo,glitch,px,on,inv,gold,bg;varying vec2 vUv;
+  float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+  vec3 bloom(vec2 uv){
+    vec3 acc=vec3(0.);float w=0.;
+    for(int i=0;i<24;i++){float fi=float(i);float a=fi*2.39996;float r=pow((fi+.5)/24.,.6)*26.;
+      vec2 o=vec2(cos(a),sin(a))*r/res;float k=1.-(fi/24.);acc+=texture2D(tG,uv+o).rgb*k;w+=k;}
+    return acc/w;
+  }
+  void main(){
+    vec2 uv=vUv;float fr=floor(time*12.);
+    float band=floor(gl_FragCoord.y/(7.*px));
+    if(h(vec2(band,fr))>1.-glitch*.10) uv.x+=(h(vec2(band+3.,fr))-.5)*.09*glitch;
+    float big=floor(gl_FragCoord.y/(60.*px));
+    if(h(vec2(big,floor(time*2.)))>1.-glitch*.06) uv.x+=.025*glitch;
+    vec4 s=texture2D(tD,uv);vec3 c=s.rgb;
+    float core=dot(texture2D(tG,uv).rgb,vec3(.33));
+    vec3 halo=bloom(uv);
+    float flick=.85+.15*sin(time*7.3)+.08*sin(time*17.1);
+    vec3 GOLD=vec3(1.,.74,.32);
+    vec3 o;
+    if(on<.5){o=c;}
+    else{
+      float l=dot(c,vec3(.299,.587,.114))*expo;
+      l=(l-.5)*1.35+.5;
+      vec2 q=floor(gl_FragCoord.xy/px);
+      l+=(h(q+fr*.37)-.5)*grain+(h(floor(q/3.)+fr*.11)-.5)*grain*.45;
+      vec2 d=vUv-.5;l-=dot(d,d)*.55;
+      float blk=h(floor(gl_FragCoord.xy/(26.*px))+floor(time*3.));
+      if(blk>1.-glitch*.022) l=1.-l;
+      float b=step(thr,l);
+      if(inv>.5)b=1.-b;
+      o=vec3(b);
+    }
+    // la scintilla: unico colore, dorato e fioco
+    float g=gold*flick;
+    float hl=dot(halo,vec3(.33));
+    o=mix(o,GOLD*(.45+.55*core),clamp(core*g*3.,0.,.92));
+    o=1.-(1.-o)*(1.-GOLD*hl*g*1.8);
+    if(bg>1.5&&s.a<.5&&hl*g<.02)o=vec3(0.,1.,0.);
+    gl_FragColor=vec4(o,1.);
+  }`,depthTest:false,depthWrite:false});
+const pScene=new THREE.Scene(),pCam=new THREE.Camera();
+pScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),post));
+const U=post.uniforms;
+
+// camera e inquadrature
+const FR={full:{d:250,y:2},bust:{d:150,y:28}};
+let frame='bust',yaw=0,pitch=0.04,dist=FR.bust.d,lookY=FR.bust.y,panY=0,auto=false,panning=false;
+const clampPan=v=>Math.max(-70,Math.min(70,v));
+const pts=new Map();let lastPinch=0;
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+let twoAvg=null;
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);panning=e.button===2||e.shiftKey;});
+canvas.addEventListener('pointermove',e=>{
+  if(!pts.has(e.pointerId))return;const p=pts.get(e.pointerId);
+  if(pts.size===1){
+    if(panning){panY=clampPan(panY+(e.clientY-p[1])*dist*.0012);}
+    else{yaw+=(e.clientX-p[0])*.008;pitch=Math.max(-1.05,Math.min(1.05,pitch+(e.clientY-p[1])*.006));}
+  }
+  pts.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pts.size===2){const [a,b]=[...pts.values()],dd=Math.hypot(a[0]-b[0],a[1]-b[1]),ay=(a[1]+b[1])/2;
+    if(lastPinch)dist=Math.max(50,Math.min(400,dist*lastPinch/dd));lastPinch=dd;
+    if(twoAvg!==null)panY=clampPan(panY+(ay-twoAvg)*dist*.0012);twoAvg=ay;}
+});
+const up=e=>{pts.delete(e.pointerId);if(pts.size<2){lastPinch=0;twoAvg=null;}if(!pts.size)panning=false;};
+canvas.addEventListener('pointerup',up);canvas.addEventListener('pointercancel',up);
+canvas.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(50,Math.min(400,dist*(1+Math.sign(e.deltaY)*.08)));},{passive:false});
+function setFrame(f){frame=f;$('fFull').setAttribute('aria-pressed',f==='full');$('fBust').setAttribute('aria-pressed',f==='bust');dist=FR[f].d;panY=0;}
+$('fFull').onclick=()=>setFrame('full');$('fBust').onclick=()=>setFrame('bust');
+
+// controlli
+for(const id of ['thr','grain','expo','glitch','px','gold']){
+  const el=$(id),o=$(id+'O');const f=()=>{U[id].value=+el.value;o.textContent=(+el.value).toFixed(id==='px'?0:2);};
+  el.addEventListener('input',f);f();
+}
+function tog(id,fn){const b=$(id);b.addEventListener('click',()=>{const v=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',v);fn(v);});}
+tog('bFilter',v=>U.on.value=v?1:0);
+tog('bInv',v=>U.inv.value=v?1:0);
+tog('bRot',v=>auto=v);
+tog('b916',v=>{document.body.classList.toggle('v916',v);resize();});
+document.body.classList.add('v916');
+$('bReset').onclick=()=>{yaw=0;pitch=.04;dist=FR[frame].d;panY=0;};
+// camera sliders stay in sync with drag/pinch/keys
+const camEls={camH:$('camH'),camT:$('camT'),camZ:$('camZ')};
+camEls.camH.addEventListener('input',()=>panY=+camEls.camH.value);
+camEls.camT.addEventListener('input',()=>pitch=camEls.camT.value*Math.PI/180);
+camEls.camZ.addEventListener('input',()=>dist=+camEls.camZ.value);
+function syncCam(){
+  if(document.activeElement!==camEls.camH)camEls.camH.value=Math.round(panY);
+  if(document.activeElement!==camEls.camT)camEls.camT.value=Math.round(pitch*180/Math.PI);
+  if(document.activeElement!==camEls.camZ)camEls.camZ.value=Math.round(dist);
+  $('camHO').textContent=Math.round(panY);$('camTO').textContent=Math.round(pitch*180/Math.PI)+'°';$('camZO').textContent=Math.round(dist);
+}
+let hold=null;
+for(const [id,dir] of [['cDown',-1],['cUp',1]]){
+  const b=$(id);
+  const start=e=>{e.preventDefault();panY=clampPan(panY+dir*4);clearInterval(hold);hold=setInterval(()=>panY=clampPan(panY+dir*1.5),40);};
+  const stop=()=>clearInterval(hold);
+  b.addEventListener('pointerdown',start);b.addEventListener('pointerup',stop);b.addEventListener('pointerleave',stop);b.addEventListener('pointercancel',stop);
+  b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();panY=clampPan(panY+dir*4);}});
+}
+document.querySelectorAll('[data-bg]').forEach(b=>b.onclick=()=>{
+  bgMode=+b.dataset.bg;U.bg.value=bgMode;scene.background=BG[bgMode];
+  renderer.setClearColor(0x000000,bgMode===2?0:1);
+  document.querySelectorAll('[data-bg]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+});
+function setClean(v){document.body.classList.toggle('clean',v);}
+$('bClean').onclick=()=>setClean(true);
+canvas.addEventListener('dblclick',()=>setClean(!document.body.classList.contains('clean')));
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='ArrowDown'){e.preventDefault();panY=clampPan(panY-3);}if(e.key==='ArrowUp'){e.preventDefault();panY=clampPan(panY+3);}if(e.key==='h'||e.key==='H')setClean(!document.body.classList.contains('clean'));if(e.key==='Escape')setClean(false);});
+
+// voce
+const aud=$('aud');let actx=null,an=null,buf=null,voice=0;
+$('audioIn').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  aud.src=URL.createObjectURL(f);$('bPlay').disabled=false;$('bPlay').textContent='Play';
+  $('vname').textContent='Voice loaded: '+f.name;
+});
+$('bPlay').addEventListener('click',async()=>{
+  try{
+    if(!actx){actx=new (window.AudioContext||window.webkitAudioContext)();const src=actx.createMediaElementSource(aud);
+      an=actx.createAnalyser();an.fftSize=1024;buf=new Float32Array(an.fftSize);src.connect(an);an.connect(actx.destination);}
+    await actx.resume();
+    if(aud.paused){await aud.play();$('bPlay').textContent='Pause';}else{aud.pause();$('bPlay').textContent='Play';}
+  }catch(err){$('vname').textContent='The browser blocked playback: try pressing again.';}
+});
+aud.addEventListener('ended',()=>{$('bPlay').textContent='Play';});
+
+// dettaglio
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let res=innerWidth<600?2:3;
+function setRes(r){
+  res=r;document.querySelectorAll('[data-res]').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.res===r));
+  loadEl.hidden=false;loadEl.textContent=r===4?'stitching… (high detail, a few seconds)':'kindling the spark…';
+  setTimeout(()=>{build(r);loadEl.hidden=true;},40);
+}
+document.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>setRes(+b.dataset.res));
+if(innerWidth<600)$('panel').open=false;
+
+function resize(){
+  const w=stage.clientWidth,h=stage.clientHeight,pr=renderer.getPixelRatio();
+  renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  rt.setSize(w*pr,h*pr);rtG.setSize(Math.ceil(w*pr/2),Math.ceil(h*pr/2));U.res.value.set(w*pr/2,h*pr/2);
+}
+addEventListener('resize',resize);resize();
+setRes(res);
+
+// animazione: tic della testa, fiamma che respira, luce lontana che oscilla
+let nextTwitch=2,tw={r:0,y:0,p:0};
+const clock=new THREE.Clock();
+function loop(){
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
+  if(an&&!aud.paused){an.getFloatTimeDomainData(buf);let sum=0;for(let i=0;i<buf.length;i++)sum+=buf[i]*buf[i];
+    const lv=Math.min(1,Math.sqrt(sum/buf.length)*5);voice+=(lv-voice)*(lv>voice?.5:.12);}else voice*=.9;
+  $('meter').firstChild.style.width=(voice*100).toFixed(0)+'%';
+  if(auto&&!pts.size)yaw+=dt*.18;
+  lookY+=(FR[frame].y-lookY)*Math.min(1,dt*4);
+  const ry=lookY+panY;syncCam();
+  camera.position.set(Math.sin(yaw)*Math.cos(pitch)*dist,Math.sin(pitch)*dist+ry,Math.cos(yaw)*Math.cos(pitch)*dist);
+  camera.lookAt(0,ry,0);
+  if(!reduce){
+    if(t>nextTwitch){tw={r:rnd(-.35,.35),y:rnd(-.3,.3),p:rnd(-.12,.12)};nextTwitch=t+rnd(2.5,7);}
+    tw.r*=Math.pow(.02,dt);tw.y*=Math.pow(.02,dt);tw.p*=Math.pow(.02,dt);
+    const talk=voice*(.6+.4*Math.sin(t*23));
+    headG.rotation.set(.04+tw.p-talk*.16,Math.sin(t*.37)*.08+tw.y,.2+Math.sin(t*.51)*.05+tw.r);
+    flameG.scale.set(1,1+Math.sin(t*6.1)*.07+voice*.45,1);
+    lightG.position.y=LP[1]+OY+Math.sin(t*.8)*1.2;
+    for(let i=0;i<NP;i++){pp[i*3+1]+=pv[i]*dt;pp[i*3]+=Math.sin(t*.7+i)*dt*.6;if(pp[i*3+1]>72)seedP(i,false);}
+    pGeo.attributes.position.needsUpdate=true;
+  }
+  lantern.intensity=.75+Math.sin(t*7.3)*.12+voice*1.4;
+  U.glitch.value=+$('glitch').value+voice*.55;
+  U.grain.value=+$('grain').value+voice*.15;
+  U.time.value=reduce?0:t;
+  // passaggio 1: scena
+  renderer.setRenderTarget(rt);renderer.render(scene,camera);
+  // passaggio 2: solo la fiamma (il resto nero, così è occlusa dove serve)
+  const bgPrev=scene.background;scene.background=null;renderer.setClearColor(0x000000,1);
+  parts.body&&(parts.body.material=matBlack,parts.head.material=matBlack,parts.light.material=matBlack);dust.visible=false;
+  renderer.setRenderTarget(rtG);renderer.render(scene,camera);
+  parts.body&&(parts.body.material=matSolid,parts.head.material=matSolid,parts.light.material=matGlow);dust.visible=true;
+  scene.background=bgPrev;renderer.setClearColor(0x000000,bgMode===2?0:1);
+  renderer.setRenderTarget(null);renderer.render(pScene,pCam);
+  requestAnimationFrame(loop);
+}
+loop();
+}
+</script>
+</body>
+</html>
