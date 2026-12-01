@@ -499,6 +499,17 @@
     </div>`;
   }
 
+  // Tabella delle serie in sola lettura, come quella della seduta ma senza campi da compilare.
+  function tabellaSerie(righe) {
+    return `<div class="sets-head ro"><span>#</span><span>kg</span><span>reps</span></div>
+      <div class="sets">${righe.map(r => `${r.lbl ? `<div class="lbl">${esc(r.lbl)}</div>` : ''}
+        <div class="set ro${r.max ? ' max' : ''}">
+          <div class="n num">${r.max ? `${r.n}<small>MAX</small>` : r.n}</div>
+          <div class="cell num">${r.kg != null ? fmtNum(r.kg) : '–'}<span class="u">kg</span></div>
+          <div class="cell num">${r.max ? 'max' : (r.reps != null ? r.reps : '–')}<span class="u">reps</span></div>
+        </div>`).join('')}</div>`;
+  }
+
   function vistaAnteprima(id) {
     const sed = sedutaById(id);
     if (!sed) { location.hash = '#/'; return; }
@@ -515,6 +526,7 @@
         <div class="meta">${chipsEsercizio(slot, pr.n, w)}</div>
         ${ultimaTxt(pr.ultima)}
         <div class="goal">${pr.testo}</div>
+        ${tabellaSerie(pr.righe)}
       </div>`;
     });
     h += `<a class="btn primary block" href="#/seduta/${sed.id}">${rec && rec.serie.length ? 'Continua la seduta' : 'Inizia la seduta'}</a>`;
