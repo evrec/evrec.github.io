@@ -10,6 +10,8 @@
   let piano = null;
   let stato = carica();
   const bozze = {};   // "slot|n" -> valori scritti ma non ancora confermati
+  let promptInstalla = null; // evento di Chrome per installare l'app vera (WebAPK)
+  const inApp = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || /[?&]app\b/.test(location.search);
   const extra = {};   // serie aggiunte a mano, per slot, solo per questa visita
 
   /* ---------- archiviazione ---------- */
@@ -361,6 +363,11 @@
       <p>${esc(w.nota || '')}</p>
       ${fuori === 'dopo' ? '<p class="small">Mesociclo finito: test di 3 ripetizioni massimali con fermo alla panca, poi mandami il resoconto da Altro.</p>' : ''}
     </div>`;
+    if (promptInstalla && !inApp()) {
+      h += `<div class="card"><div class="spread"><b>Installala come app</b></div>
+        <p class="small mute">Si apre a tutto schermo, ha la sua icona tra le app e funziona senza rete.</p>
+        <button class="btn primary block" type="button" data-action="installa" style="margin-top:10px">Installa l'app</button></div>`;
+    }
     if (w.id === 'S0') {
       let tot = 0, scelti = 0;
       for (const sed of piano.sedute) for (const slot of sed.esercizi) { tot++; if (nomeEsercizio(slot)) scelti++; }
@@ -654,7 +661,12 @@
         <span>Tieni lo schermo acceso</span></label>
       </div>
       <div class="card"><h3>Usala come app</h3>
-        <p class="small mute">iPhone: Condividi → Aggiungi alla schermata Home. Android: menu ⋮ → Installa app. Funziona anche senza rete.</p>
+        ${inApp() ? '<p class="small">Stai già usando l\'app installata.</p>' : promptInstalla
+          ? '<button class="btn primary block" type="button" data-action="installa" style="margin:8px 0">Installa l\'app</button>'
+          : `<p class="small mute"><b>Samsung Internet:</b> tocca l'icona di installazione nella barra dell'indirizzo, a destra. La voce «Aggiungi a schermata Home» del menu crea solo un collegamento. Se l'icona non c'è, ricarica la pagina una volta.</p>
+             <p class="small mute"><b>Chrome:</b> menu ⋮ → Installa app.</p>
+             <p class="small mute"><b>iPhone:</b> con Safari, Condividi → Aggiungi alla schermata Home.</p>`}
+        <p class="small mute">Anche dal collegamento funziona senza rete.</p>
         <p class="small mute">Piano: ${esc(piano.titolo)} · versione ${esc(piano.versione)}</p>
       </div>
       <button class="btn danger block" type="button" data-action="reset">Cancella tutti i dati</button>`;
@@ -706,6 +718,12 @@
       if (confirm('Passare subito alla settimana di scarico? Puoi tornare alla modalità automatica da Altro.')) {
         stato.impostazioni.settimanaManuale = 'SC'; salva(); toast('Scarico attivato'); render();
       }
+    }
+    else if (a === 'installa') {
+      if (!promptInstalla) { toast('Apri il menu ⋮ di Chrome e scegli Installa app'); return; }
+      const ev2 = promptInstalla; promptInstalla = null;
+      ev2.prompt();
+      ev2.userChoice.then(r => { if (r.outcome !== 'accepted') toast('Installazione annullata'); render(); }).catch(() => render());
     }
     else if (a === 'copia') copia(resoconto());
     else if (a === 'condividi') navigator.share({ title: 'Resoconto palestra', text: resoconto() }).catch(() => {});
@@ -771,6 +789,11 @@
   });
 
   window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+  window.addEventListener('beforeinstallprompt', ev => {
+    ev.preventDefault(); promptInstalla = ev;
+    const v = rotta().vista; if (v === 'oggi' || v === 'altro') render();
+  });
+  window.addEventListener('appinstalled', () => { promptInstalla = null; toast('App installata: la trovi tra le app'); render(); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
     if (timer.fine) tick();
