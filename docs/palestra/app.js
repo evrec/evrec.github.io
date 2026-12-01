@@ -522,7 +522,7 @@
       const nome = nomeEsercizio(slot);
       h += `<div class="card ex">
         <div class="target">${i + 1} · ${slot.superserie ? `<span class="ss">superserie ${esc(slot.superserie)} · </span>` : ''}${esc(slot.target)}</div>
-        <h3>${nome ? esc(nome) : '<span class="mute" style="font-weight:400">Esercizio da scegliere</span>'}</h3>
+        <input class="name" type="text" data-change="nome" data-slot="${slot.id}" value="${esc(nome)}" placeholder="Esercizio da scegliere" autocomplete="off" aria-label="Esercizio scelto per ${esc(slot.target)}">
         <div class="meta">${chipsEsercizio(slot, pr.n, w)}</div>
         ${ultimaTxt(pr.ultima)}
         <div class="goal">${pr.testo}</div>
@@ -801,7 +801,9 @@
       sc.nome = nome;
       const { sed } = trovaSlot(slotId); const rec = sed && recordDi(sed.id, oggi(), false);
       if (rec) rec.serie.forEach(s => { if (s.slot === slotId) s.esercizio = nome; });
-      salva(); ridisegnaCard(slotId);
+      salva();
+      // nell'anteprima non ridisegno: chi passa al campo successivo non perde il cursore
+      if (rotta().vista === 'seduta') ridisegnaCard(slotId); else toast('Esercizio salvato');
     } else if (c === 'nota-slot') {
       const sc = stato.scelte[t.dataset.slot] = stato.scelte[t.dataset.slot] || {};
       sc.nota = t.value.trim(); salva();
