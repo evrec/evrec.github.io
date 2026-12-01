@@ -205,6 +205,16 @@
         const m = scarico ? Math.max(w.margine, 4) : w.margine;
         const kg = caricoPer(rm, reps, m);
         righe = Array.from({ length: n }, (_, i) => ({ n: i + 1, kg, reps }));
+        if (slot.topset && !scarico) {
+          // top set al massimo nella parte bassa del range, poi back-off al ~85%
+          const topReps = range.min; const top = caricoPer(rm, topReps, 0);
+          const back = arrotonda(top * 0.85, passo(top * 0.85));
+          righe = Array.from({ length: n }, (_, i) => i === 0
+            ? { n: 1, kg: top, reps: topReps, max: true, lbl: 'Top set' }
+            : { n: i + 1, kg: back, reps, lbl: i === 1 ? 'Back-off' : '' });
+          const record = Math.floor(30 * (rm / top - 1) + 1e-6) + 1;
+          return { righe, ultima, rm, n, testo: `Top set: <b>${fmtNum(top)} kg</b> al massimo, record da battere <b>${record} ripetizioni</b>.<br>Back-off: <b>${n - 1} × ${reps}</b> con <b>${fmtNum(back)} kg</b>.` };
+        }
         testo = `<b>${n} × ${reps}</b> con <b>${fmtNum(kg)} kg</b> <span class="mute">(≈ il tuo ${Math.round(reps + m)}RM)</span>`;
         if (amrap && kg > 0) {
           const record = Math.floor(30 * (rm / kg - 1) + 1e-6) + 1;
@@ -215,7 +225,7 @@
       }
       if (w.tipo === 'Overreaching' && !scarico) testo += '<br>Ultima serie a cedimento, anche con drop set o myo-reps.';
     }
-    if (amrap && righe.length) righe[righe.length - 1].max = true;
+    if (amrap && righe.length && !righe.some(r => r.max)) righe[righe.length - 1].max = true;
     return { righe, testo, ultima, rm, n };
   }
 

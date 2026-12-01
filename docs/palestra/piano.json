@@ -1,5 +1,5 @@
 {
- "versione": "2026-12-01b",
+ "versione": "2026-12-01c",
  "titolo": "Mesociclo 1 · Spalle e braccia",
  "muscoli": [
   {
@@ -354,11 +354,12 @@
      },
      "recupero": 120,
      "muscolo": "Schiena alta",
-     "nota": "Gomiti a 60–90° dal busto, scapole che si chiudono. Il petto appoggiato toglie carico alla schiena bassa."
+     "nota": "Top set + back-off: la prima serie è quella al massimo, poi le altre con circa il 15% in meno. Gomiti a 60–90° dal busto, petto appoggiato.",
+     "topset": true
     },
     {
      "id": "g2-trap",
-     "target": "Trapezio medio e inferiore · scapole indietro e in basso",
+     "target": "Trapezi · alto e medio (scrollate o retrazione)",
      "reps": "12–15",
      "serie": {
       "S1": 2,
@@ -369,7 +370,7 @@
      },
      "recupero": 60,
      "muscolo": "Schiena alta",
-     "nota": "Muovi le scapole, non le braccia. Pausa di un secondo in chiusura."
+     "nota": "Se le scrollate danno fastidio alla schiena bassa, torna a un esercizio di retrazione delle scapole col petto appoggiato."
     },
     {
      "id": "g2-lat-dorsali",
@@ -668,7 +669,8 @@
      },
      "recupero": 120,
      "muscolo": "Schiena alta",
-     "nota": "Se puoi, una variante diversa da martedì."
+     "nota": "Top set + back-off: la prima serie è quella al massimo, poi le altre con circa il 15% in meno. Gomiti a 60–90° dal busto, petto appoggiato.",
+     "topset": true
     },
     {
      "id": "g5-bic-lungo",
