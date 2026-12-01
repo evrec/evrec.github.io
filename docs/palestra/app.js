@@ -784,7 +784,31 @@
     }
   });
 
+  // Nomi e note si salvano mentre scrivi (non solo quando esci dal campo),
+  // così non si perdono se chiudi l'app di colpo.
+  let salvaT = null;
+  function salvaTesto(t) {
+    const c = t.dataset.change; const v = t.value.trim();
+    if (c === 'nome' || c === 'nota-slot') {
+      const sc = stato.scelte[t.dataset.slot] = stato.scelte[t.dataset.slot] || {};
+      if (c === 'nome') {
+        sc.nome = v;
+        const { sed } = trovaSlot(t.dataset.slot); const rec = sed && recordDi(sed.id, oggi(), false);
+        if (rec) rec.serie.forEach(x => { if (x.slot === t.dataset.slot) x.esercizio = v; });
+      } else sc.nota = v;
+    } else if (c === 'nota-seduta') {
+      const rec = recordDi(t.dataset.sed, oggi(), !!v); if (rec) rec.nota = v;
+    } else if (c === 'ci-nota') {
+      const ci = stato.checkin[t.dataset.w] = stato.checkin[t.dataset.w] || {}; ci.nota = v;
+    } else return false;
+    salva(); return true;
+  }
   document.addEventListener('input', ev => {
+    const c = ev.target.dataset && ev.target.dataset.change;
+    if (c === 'nome' || c === 'nota-slot' || c === 'nota-seduta' || c === 'ci-nota') {
+      const t = ev.target; clearTimeout(salvaT); salvaT = setTimeout(() => salvaTesto(t), 300);
+      return;
+    }
     const f = ev.target.dataset && ev.target.dataset.f;
     if (!f) return;
     const row = ev.target.closest('.set'); if (!row) return;
@@ -837,14 +861,19 @@
     }
   });
 
-  window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+  function salvaCampoAttivo() {
+    const t = document.activeElement;
+    if (t && t.dataset && t.dataset.change) { clearTimeout(salvaT); salvaTesto(t); }
+  }
+  window.addEventListener('pagehide', salvaCampoAttivo);
+  window.addEventListener('hashchange', () => { salvaCampoAttivo(); render(); window.scrollTo(0, 0); });
   window.addEventListener('beforeinstallprompt', ev => {
     ev.preventDefault(); promptInstalla = ev;
     const v = rotta().vista; if (v === 'oggi' || v === 'altro') render();
   });
   window.addEventListener('appinstalled', () => { promptInstalla = null; toast('App installata: la trovi tra le app'); render(); });
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible') { salvaCampoAttivo(); return; }
     if (timer.fine) tick();
     if (rotta().vista === 'seduta' && stato.impostazioni.schermoAcceso) schermo(true);
   });
