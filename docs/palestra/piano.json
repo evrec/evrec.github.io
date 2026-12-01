@@ -1,5 +1,5 @@
 {
- "versione": "2026-12-01c",
+ "versione": "2026-12-01d",
  "titolo": "Mesociclo 1 · Spalle e braccia",
  "muscoli": [
   {
@@ -329,7 +329,7 @@
     {
      "id": "g2-post",
      "target": "Deltoide posteriore · abduzione orizzontale, braccia quasi tese",
-     "reps": "12–20",
+     "reps": "8–12",
      "serie": {
       "S1": 3,
       "S2": 3,
@@ -339,7 +339,7 @@
      },
      "recupero": 60,
      "muscolo": "Posteriori",
-     "nota": "Prima dei rematori perché è prioritario: il rematore dopo renderà un po' meno, ed è previsto."
+     "nota": "Range 8–12 perché la macchina parte da 10 kg: restando sullo stesso attrezzo i progressi si confrontano bene."
     },
     {
      "id": "g2-row",
