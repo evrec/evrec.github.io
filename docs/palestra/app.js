@@ -37,6 +37,56 @@
   function salva() {
     try { localStorage.setItem(KEY, JSON.stringify(stato)); }
     catch (e) { toast('Non riesco a salvare: il browser blocca la memoria. Fai un backup da Altro.'); }
+    programmaCloud();
+  }
+
+  /* ---------- cloud: un file JSON in un repo GitHub privato ----------
+     Il token resta solo su questo telefono (chiave separata, mai nel backup). */
+  const KEY_CLOUD = 'palestra.cloud';
+  const FILE_CLOUD = 'dati/palestra.json';
+  function cloud() {
+    let c = {}; try { c = JSON.parse(localStorage.getItem(KEY_CLOUD)) || {}; } catch (e) { c = {}; }
+    if (!c.repo) c.repo = 'evrec/palestra-dati';
+    return c;
+  }
+  function setCloud(c) { try { localStorage.setItem(KEY_CLOUD, JSON.stringify(c)); } catch (e) { /* niente */ } }
+  function cloudAttivo() { const c = cloud(); return !!(c.repo && c.token); }
+  function b64(str) { return btoa(unescape(encodeURIComponent(str))); }
+  function daB64(str) { return decodeURIComponent(escape(atob(str.replace(/\n/g, '')))); }
+  async function gh(metodo, body) {
+    const c = cloud();
+    const r = await fetch(`https://api.github.com/repos/${c.repo}/contents/${FILE_CLOUD}`, {
+      method: metodo, cache: 'no-store',
+      headers: { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github+json' },
+      body: body ? JSON.stringify(body) : undefined
+    });
+    if (r.status === 404 && metodo === 'GET') return null;
+    if (!r.ok) throw new Error(`GitHub ${r.status}`);
+    return r.json();
+  }
+  let cloudT = null; let cloudInCorso = false;
+  function programmaCloud() {
+    if (!cloudAttivo()) return;
+    clearTimeout(cloudT); cloudT = setTimeout(inviaCloud, 8000);
+  }
+  async function inviaCloud(forza) {
+    if (!cloudAttivo() || cloudInCorso) return false;
+    cloudInCorso = true; clearTimeout(cloudT);
+    const c = cloud();
+    try {
+      const attuale = await gh('GET');
+      const testo = JSON.stringify(stato, null, 1);
+      if (attuale && !forza && daB64(attuale.content) === testo) { c.ultimo = Date.now(); c.errore = null; setCloud(c); return true; }
+      await gh('PUT', { message: `Palestra: dati del ${oggi()}`, content: b64(testo), sha: attuale ? attuale.sha : undefined });
+      c.ultimo = Date.now(); c.errore = null; setCloud(c); return true;
+    } catch (e) {
+      c.errore = String(e.message || e); setCloud(c); return false;
+    } finally { cloudInCorso = false; }
+  }
+  async function scaricaCloud() {
+    const attuale = await gh('GET');
+    if (!attuale) return null;
+    return JSON.parse(daB64(attuale.content));
   }
 
   /* ---------- utilità ---------- */
@@ -382,11 +432,12 @@
   function render() {
     if (!piano) return;
     const r = rotta();
-    document.querySelectorAll('nav.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === (r.vista === 'seduta' || r.vista === 'anteprima' ? 'oggi' : r.vista)));
+    document.querySelectorAll('nav.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === (r.vista === 'seduta' || r.vista === 'anteprima' ? 'oggi' : r.vista === 'storico' ? 'progressi' : r.vista)));
     if (r.vista !== 'seduta') schermo(false);
     if (r.vista === 'seduta') vistaSeduta(r.arg);
     else if (r.vista === 'anteprima') vistaAnteprima(r.arg);
     else if (r.vista === 'progressi') vistaProgressi();
+    else if (r.vista === 'storico') vistaStorico();
     else if (r.vista === 'settimana') vistaSettimana(r.arg);
     else if (r.vista === 'altro') vistaAltro();
     else vistaOggi();
@@ -603,10 +654,26 @@
       <line x1="${last[0].toFixed(1)}" y1="${last[1].toFixed(1)}" x2="${last[0].toFixed(1)}" y2="${last[1].toFixed(1)}" stroke="var(--gold)" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
   }
 
+  function vistaStorico() {
+    setTop('Storico', { back: true });
+    const recs = stato.sedute.filter(r => r.serie.length).sort(ordinaRec).reverse();
+    if (!recs.length) { $app.innerHTML = '<p class="empty">Ancora nessuna seduta registrata.</p>'; return; }
+    $app.innerHTML = recs.map(rec => {
+      const sed = sedutaById(rec.sedutaId);
+      const per = {};
+      for (const s of rec.serie.slice().sort((a, b) => a.n - b.n)) (per[s.slot] = per[s.slot] || []).push(s);
+      const ordine = sed ? sed.esercizi.map(e => e.id).filter(id => per[id]).concat(Object.keys(per).filter(k => !sed.esercizi.some(e => e.id === k))) : Object.keys(per);
+      return `<div class="card"><div class="spread"><h3>${esc(fmtData(rec.data, { weekday: 'long', day: 'numeric', month: 'long' }))}</h3><span class="chip">${esc(rec.settimana)}</span></div>
+        <p class="mute small">${sed ? esc(sed.nome + ' · ' + sed.titolo) : esc(rec.sedutaId)}</p>
+        <table><tbody>${ordine.map(id => `<tr><td>${esc(per[id][0].esercizio || (trovaSlot(id).slot || {}).target || id)}</td><td class="r num">${per[id].map(s => `${fmtNum(s.kg)}×${s.reps}${s.max ? '↑' : ''}`).join(' · ')}</td></tr>`).join('')}</tbody></table>
+        ${rec.nota ? `<p class="small mute">${esc(rec.nota)}</p>` : ''}</div>`;
+    }).join('');
+  }
+
   function vistaProgressi() {
     const info = settimanaCorrente();
     setTop('Progressi', { chip: chipSettimana(info) });
-    let h = ''; let qualcosa = false;
+    let h = '<a class="btn block" href="#/storico" style="margin-bottom:12px">Storico di tutte le sedute</a>'; let qualcosa = false;
     const stima = stimaMassimale();
     h += `<div class="card"><div class="spread"><h3>Panca con fermo</h3><span class="chip gold">${fmtNum(massimale())} kg</span></div>
       <p class="mute small">Massimale usato per i carichi${stima ? ` · stima dall'ultima seduta: <b class="num" style="color:var(--ink)">${fmtNum(stima)} kg</b>` : ''}</p></div>`;
@@ -707,6 +774,17 @@
         </select></div>
         <p class="small mute">Per anticipare lo scarico o ripetere una settimana. Quando cambiamo il piano aggiorno io le date.</p>
       </div>
+      <div class="card"><h3>Salvataggio nel cloud</h3>
+        ${(() => { const c = cloud(); return `
+        <p class="small mute">Copia i dati in un tuo repository GitHub privato: restano al sicuro anche se cambi telefono, e Claude li può leggere per adattare il piano. Il token resta solo su questo telefono.</p>
+        <label class="q" for="cloud-repo">Repository (utente/nome)</label>
+        <div class="field" style="margin:6px 0"><input id="cloud-repo" data-change="cloud-repo" value="${esc(c.repo || 'evrec/palestra-dati')}" autocomplete="off" style="text-align:left"></div>
+        <label class="q" for="cloud-token">Token GitHub (fine-grained, solo quel repo, Contents: read and write)</label>
+        <div class="field" style="margin:6px 0"><input id="cloud-token" data-change="cloud-token" type="password" value="${c.token ? '••••••••' : ''}" placeholder="github_pat_…" autocomplete="off" style="text-align:left"></div>
+        <p class="small ${c.errore ? '' : 'mute'}" style="${c.errore ? 'color:var(--bad)' : ''}">${c.errore ? `Errore: ${esc(c.errore)}. Controlla repository e token.` : c.ultimo ? `Ultimo salvataggio: ${new Date(c.ultimo).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : (c.token ? 'Collegato, nessun salvataggio ancora.' : 'Non collegato.')}</p>
+        <div class="row" style="margin-top:8px"><button class="btn" type="button" data-action="cloud-invia"${c.token ? '' : ' disabled'}>Salva ora</button>
+        <button class="btn" type="button" data-action="cloud-scarica"${c.token ? '' : ' disabled'}>Ripristina dal cloud</button></div>`; })()}
+      </div>
       <div class="card"><h3>Backup</h3>
         <p class="small mute">Le serie restano solo in questo browser del telefono: se cancelli i dati del sito o cambi telefono si perdono. Scarica un backup ogni tanto.</p>
         <div class="row" style="margin-top:10px"><button class="btn" type="button" data-action="backup">Scarica backup</button>
@@ -782,6 +860,15 @@
       ev2.prompt();
       ev2.userChoice.then(r => { if (r.outcome !== 'accepted') toast('Installazione annullata'); render(); }).catch(() => render());
     }
+    else if (a === 'cloud-invia') { inviaCloud(true).then(ok => { toast(ok ? 'Dati salvati nel cloud' : 'Salvataggio non riuscito'); if (rotta().vista === 'altro') vistaAltro(); }); }
+    else if (a === 'cloud-scarica') {
+      scaricaCloud().then(s2 => {
+        if (!s2 || s2.versione !== 1) { toast('Nel cloud non ci sono ancora dati'); return; }
+        if (confirm(`Sostituire i dati di questo telefono (${stato.sedute.length} sedute) con quelli del cloud (${s2.sedute.length} sedute)?`)) {
+          localStorage.setItem(KEY, JSON.stringify(s2)); stato = carica(); toast('Dati ripristinati dal cloud'); render();
+        }
+      }).catch(e => toast(`Errore: ${e.message || e}`));
+    }
     else if (a === 'copia') copia(resoconto());
     else if (a === 'condividi') navigator.share({ title: 'Resoconto palestra', text: resoconto() }).catch(() => {});
     else if (a === 'backup') scaricaBackup();
@@ -853,6 +940,14 @@
     } else if (c === 'ci-nota') {
       const ci = stato.checkin[t.dataset.w] = stato.checkin[t.dataset.w] || {};
       ci.nota = t.value.trim(); salva();
+    } else if (c === 'cloud-repo') {
+      const cc = cloud(); cc.repo = t.value.trim(); setCloud(cc); toast('Repository salvato');
+    } else if (c === 'cloud-token') {
+      const v = t.value.trim();
+      if (v && !v.startsWith('••')) {
+        const cc = cloud(); cc.token = v; cc.errore = null; setCloud(cc);
+        inviaCloud(true).then(ok => { toast(ok ? 'Collegato: dati salvati nel cloud' : 'Collegamento non riuscito'); vistaAltro(); });
+      }
     } else if (c === 'schermo') {
       stato.impostazioni.schermoAcceso = t.checked; salva();
     } else if (t.id === 'file-import' && t.files && t.files[0]) {
@@ -875,7 +970,7 @@
     const t = document.activeElement;
     if (t && t.dataset && t.dataset.change) { clearTimeout(salvaT); salvaTesto(t); }
   }
-  window.addEventListener('pagehide', salvaCampoAttivo);
+  window.addEventListener('pagehide', () => { salvaCampoAttivo(); if (cloudAttivo()) inviaCloud(); });
   window.addEventListener('hashchange', () => { salvaCampoAttivo(); render(); window.scrollTo(0, 0); });
   window.addEventListener('beforeinstallprompt', ev => {
     ev.preventDefault(); promptInstalla = ev;
