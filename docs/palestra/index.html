@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Palestra · evrec</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Palestra">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+/* Stesso nero, bianco e filo d'oro del sito, ma pensato per una mano sudata:
+   bersagli grandi, numeri tabellari, niente che si muova senza motivo. */
+:root{
+  --bg:#000;--card:#111;--card2:#181818;--line:#2b2b2b;--ink:#f2f2f2;--mute:#9a9a9a;
+  --gold:#c89a4a;--gold-ink:#1a1306;--ok:#7cc47f;--warn:#e3a64a;--bad:#e56a5f;
+  --r:14px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px)
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Space Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+body{padding-top:var(--safe-t)}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--gold)}
+.num,input[inputmode]{font-variant-numeric:tabular-nums}
+
+header.top{position:sticky;top:0;z-index:5;background:rgba(0,0,0,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:10px}
+header.top h1{font-size:17px;font-weight:600;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header.top .back{border:0;background:none;padding:6px 8px 6px 0;font-size:22px;line-height:1;color:var(--ink)}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;color:var(--mute);white-space:nowrap}
+.chip.gold{border-color:var(--gold);color:var(--gold)}
+.chip.ok{border-color:var(--ok);color:var(--ok)}
+.chip.warn{border-color:var(--warn);color:var(--warn)}
+.chip.bad{border-color:var(--bad);color:var(--bad)}
+
+main#app{padding:14px 14px calc(150px + var(--safe-b));max-width:640px;margin:0 auto}
+h2{font-size:15px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.06em;margin:22px 4px 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.card.hero{border-color:var(--gold)}
+.card h3{margin:0 0 4px;font-size:18px;font-weight:600}
+.card p{margin:6px 0 0}
+.mute{color:var(--mute)}
+.small{font-size:14px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.spread{display:flex;align-items:center;justify-content:space-between;gap:10px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card2);font-weight:600;text-decoration:none;color:var(--ink);cursor:pointer}
+.btn.primary{background:var(--gold);border-color:var(--gold);color:var(--gold-ink)}
+.btn.block{display:flex;width:100%}
+.btn.ghost{background:none}
+.btn.danger{border-color:var(--bad);color:var(--bad);background:none}
+.btn:active{transform:translateY(1px)}
+
+.session-link{display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit}
+.session-link .day{width:46px;height:46px;border-radius:12px;border:1px solid var(--line);display:grid;place-items:center;font-weight:600;flex:none}
+.session-link.done .day{border-color:var(--ok);color:var(--ok)}
+.session-link .txt{flex:1}
+.session-link .txt b{display:block;font-weight:600}
+.session-link .txt span{font-size:14px;color:var(--mute)}
+
+/* scheda esercizio */
+.ex .target{font-size:13px;color:var(--mute);margin-bottom:6px}
+.ex .ss{color:var(--gold);font-weight:600}
+.ex input.name{width:100%;background:transparent;border:0;border-bottom:1px dashed var(--line);font-size:18px;font-weight:600;padding:2px 0 6px;outline:none}
+.ex input.name:focus{border-bottom-color:var(--gold)}
+.ex input.name::placeholder{color:#6b6b6b;font-weight:400}
+.ex .meta{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.ex .hint{font-size:14px;margin:4px 0;color:var(--mute)}
+.ex .hint b{color:var(--ink);font-weight:600}
+.ex .goal{font-size:14px;margin:6px 0 10px;padding:8px 10px;border-left:3px solid var(--gold);background:#1a1508;border-radius:0 8px 8px 0}
+.ex .note{font-size:13px;color:var(--mute);margin:8px 0 0}
+.sets{display:grid;gap:8px}
+.set{display:grid;grid-template-columns:30px 1fr 1fr 64px 52px;gap:8px;align-items:center}
+.set .n{color:var(--mute);font-size:14px;text-align:center}
+.set .lbl{grid-column:1/-1;font-size:12px;color:var(--gold);margin:4px 0 -4px}
+.field{position:relative}
+.field input,.field select{width:100%;height:48px;border-radius:10px;border:1px solid var(--line);background:#0b0b0b;padding:0 8px;font-size:18px;text-align:center;-webkit-appearance:none;appearance:none}
+.field select{padding:0 4px}
+.field input:focus,.field select:focus{outline:none;border-color:var(--gold)}
+.field .u{position:absolute;right:7px;bottom:3px;font-size:10px;color:var(--mute);pointer-events:none}
+.check{height:48px;border-radius:10px;border:1px solid var(--line);background:#0b0b0b;font-size:20px;cursor:pointer}
+.set.done .check{background:var(--ok);border-color:var(--ok);color:#06140a}
+.set.done input,.set.done select{border-color:#2f4a30}
+.sets-head{display:grid;grid-template-columns:30px 1fr 1fr 64px 52px;gap:8px;font-size:11px;color:var(--mute);text-align:center;text-transform:uppercase;letter-spacing:.05em}
+.ex-foot{display:flex;gap:8px;margin-top:10px}
+.ex-foot .btn{min-height:40px;font-size:14px;padding:0 12px}
+details.more{margin-top:10px}
+details.more summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:32px;display:flex;align-items:center}
+textarea{width:100%;min-height:70px;border-radius:10px;border:1px solid var(--line);background:#0b0b0b;padding:10px;resize:vertical}
+textarea:focus{outline:none;border-color:var(--gold)}
+
+/* tabelle e grafici */
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 4px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mute);font-weight:500;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+td.r,th.r{text-align:right}
+.bar{height:6px;border-radius:3px;background:#222;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--gold)}
+svg.spark{width:100%;height:46px;display:block;margin-top:6px}
+svg.spark polyline{fill:none;stroke:var(--gold);stroke-width:2}
+svg.spark circle{fill:var(--gold)}
+
+/* check-in */
+.scale{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0 12px}
+.scale.three{grid-template-columns:repeat(3,1fr)}
+.scale button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:#0b0b0b;font-weight:600}
+.scale button.on{background:var(--gold);border-color:var(--gold);color:var(--gold-ink)}
+label.q{display:block;font-size:14px;color:var(--mute)}
+
+.signal{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.signal:last-child{border-bottom:0}
+.dot{width:10px;height:10px;border-radius:50%;margin-top:7px;flex:none;background:var(--mute)}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}
+
+/* timer di recupero */
+#timer{position:fixed;left:0;right:0;bottom:calc(64px + var(--safe-b));z-index:6;display:none;padding:0 12px}
+#timer.on{display:block}
+#timer .in{max-width:640px;margin:0 auto 8px;background:var(--card2);border:1px solid var(--gold);border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+#timer .t{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;min-width:74px}
+#timer .lab{flex:1;font-size:13px;color:var(--mute);line-height:1.25}
+#timer button{min-height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:#0b0b0b;font-weight:600}
+#timer.end .in{background:var(--gold);color:var(--gold-ink)}
+#timer.end .lab{color:var(--gold-ink)}
+#timer .prog{position:absolute;left:0;bottom:0;height:3px;background:var(--gold)}
+
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:7;background:rgba(0,0,0,.95);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:var(--safe-b)}
+nav.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:64px;text-decoration:none;color:var(--mute);font-size:12px}
+nav.tabs a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8}
+nav.tabs a.on{color:var(--gold)}
+
+#toast{position:fixed;left:50%;top:calc(12px + var(--safe-t));transform:translateX(-50%);z-index:20;background:var(--ink);color:#000;padding:10px 14px;border-radius:10px;font-size:14px;font-weight:500;max-width:90vw;display:none}
+#toast.on{display:block}
+.empty{text-align:center;color:var(--mute);padding:30px 10px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top" id="top"><h1>Palestra</h1></header>
+<main id="app"><p class="empty">Carico il piano…</p></main>
+
+<div id="timer" role="status" aria-live="polite">
+  <div class="in">
+    <div class="t num" id="timer-t">0:00</div>
+    <div class="lab" id="timer-lab">Recupero</div>
+    <button type="button" data-action="timer-add">+15 s</button>
+    <button type="button" data-action="timer-stop">Fine</button>
+  </div>
+</div>
+
+<nav class="tabs" aria-label="Sezioni">
+  <a href="#/" data-tab="oggi"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Oggi</a>
+  <a href="#/progressi" data-tab="progressi"><svg viewBox="0 0 24 24"><path d="M3 19h18M5 15l4-5 4 3 6-7"/></svg>Progressi</a>
+  <a href="#/settimana" data-tab="settimana"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Settimana</a>
+  <a href="#/altro" data-tab="altro"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg>Altro</a>
+</nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,802 @@
+'use strict';
+/* Tracker palestra: il piano arriva da piano.json (lo aggiorniamo quando cambia),
+   le serie registrate restano solo in questo browser (localStorage). */
+(() => {
+  const KEY = 'palestra.v1';
+  const KEY_PIANO = 'palestra.piano';
+  const $app = document.getElementById('app');
+  const $top = document.getElementById('top');
+
+  let piano = null;
+  let stato = carica();
+  const bozze = {};   // "slot|n" -> valori scritti ma non ancora confermati
+  const extra = {};   // serie aggiunte a mano, per slot, solo per questa visita
+
+  /* ---------- archiviazione ---------- */
+  function nuovoStato() {
+    return {
+      versione: 1, scelte: {}, sedute: [], checkin: {},
+      impostazioni: { massimale: null, settimanaManuale: null, schermoAcceso: true },
+      pianoVisto: null
+    };
+  }
+  function carica() {
+    const base = nuovoStato();
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && s.versione === 1) {
+        const out = Object.assign(base, s);
+        out.impostazioni = Object.assign(nuovoStato().impostazioni, s.impostazioni || {});
+        return out;
+      }
+    } catch (e) { /* stato illeggibile: si riparte */ }
+    return base;
+  }
+  function salva() {
+    try { localStorage.setItem(KEY, JSON.stringify(stato)); }
+    catch (e) { toast('Non riesco a salvare: il browser blocca la memoria. Fai un backup da Altro.'); }
+  }
+
+  /* ---------- utilità ---------- */
+  const z = n => String(n).padStart(2, '0');
+  function isoLocale(d) { return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; }
+  function oggi() { return isoLocale(new Date()); }
+  function daISO(s) { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
+  function fmtData(s, opts) { return daISO(s).toLocaleDateString('it-IT', opts || { day: 'numeric', month: 'short' }); }
+  function fmtNum(n) { return (Math.round(n * 100) / 100).toLocaleString('it-IT', { maximumFractionDigits: 2 }); }
+  function fmtInput(n) { return n == null || n === '' ? '' : String(Math.round(n * 100) / 100).replace('.', ','); }
+  function fmtSec(s) { return s >= 60 ? `${Math.floor(s / 60)}:${z(s % 60)} min` : `${s} s`; }
+  function leggiNum(v) { const s = String(v == null ? '' : v).trim().replace(',', '.'); return s === '' ? NaN : Number(s); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function norm(s) { return String(s || '').trim().toLowerCase(); }
+  function rirNum(t) { const m = String(t == null ? '' : t).match(/\d+/); return m ? Number(m[0]) : null; }
+  function parseRange(r) { const m = String(r || '').match(/(\d+)\D+(\d+)/); return m ? { min: +m[1], max: +m[2] } : null; }
+  function arrotonda(x, step) { return Math.round(x / step) * step; }
+  function e1rm(s) { const rir = s.rir == null || isNaN(s.rir) ? 0 : s.rir; return s.kg * (1 + (s.reps + rir) / 30); }
+  function migliore(serie) { return serie.length ? Math.max(...serie.map(e1rm)) : 0; }
+
+  let toastT;
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('on');
+    clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 2800);
+  }
+
+  /* ---------- piano ---------- */
+  function settimanaDaData(data) {
+    const ss = piano.settimane;
+    for (const w of ss) if (data >= w.dal && data <= w.al) return { w, fuori: null };
+    if (data < ss[0].dal) return { w: ss[0], fuori: 'prima' };
+    return { w: ss[ss.length - 1], fuori: 'dopo' };
+  }
+  function settimanaCorrente() {
+    const man = stato.impostazioni.settimanaManuale;
+    if (man) {
+      const w = piano.settimane.find(x => x.id === man);
+      if (w) return { w, manuale: true, fuori: null };
+    }
+    return Object.assign({ manuale: false }, settimanaDaData(oggi()));
+  }
+  function settimanaById(id) { return piano.settimane.find(w => w.id === id); }
+  function sedutaById(id) { return piano.sedute.find(s => s.id === id); }
+  function trovaSlot(id) {
+    for (const sed of piano.sedute) for (const slot of sed.esercizi) if (slot.id === id) return { sed, slot };
+    return {};
+  }
+  function nomeEsercizio(slot) { return (stato.scelte[slot.id] && stato.scelte[slot.id].nome) || slot.esercizio || ''; }
+  function massimale() { return stato.impostazioni.massimale || piano.panca.massimale; }
+  function blocchiPanca(sed, w) { return (piano.panca.schema[w.id] && piano.panca.schema[w.id][sed.id]) || []; }
+  function righePanca(sed, w) {
+    const out = []; const m = massimale(); const step = piano.panca.arrotondamento || 2.5;
+    const blocchi = blocchiPanca(sed, w);
+    for (const b of blocchi) {
+      for (let i = 0; i < b.serie; i++) {
+        out.push({ kg: arrotonda(m * b.pct, step), reps: b.reps, rir: rirNum(b.rir), lbl: i === 0 && blocchi.length > 1 ? (b.nota || '') : '' });
+      }
+    }
+    return out;
+  }
+  function numeroSerie(slot, sed, w) { return slot.panca ? righePanca(sed, w).length : (slot.serie[w.colonna] || 0); }
+  function muscoli() {
+    if (Array.isArray(piano.muscoli)) return piano.muscoli.map(m => m.nome);
+    const out = [];
+    for (const sed of piano.sedute) for (const slot of sed.esercizi) if (!out.includes(slot.muscolo)) out.push(slot.muscolo);
+    return out;
+  }
+
+  /* ---------- registro ---------- */
+  function recordDi(sedutaId, data, crea) {
+    let r = stato.sedute.find(x => x.sedutaId === sedutaId && x.data === data);
+    if (!r && crea) {
+      r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sedutaId, data, settimana: settimanaCorrente().w.id, serie: [], nota: '' };
+      stato.sedute.push(r);
+    }
+    return r;
+  }
+  function ordinaRec(a, b) {
+    if (a.data !== b.data) return a.data < b.data ? -1 : 1;
+    return ((a.serie[0] && a.serie[0].ts) || 0) - ((b.serie[0] && b.serie[0].ts) || 0);
+  }
+  // Sedute in cui compare questo esercizio: prima per slot e nome, poi per nome in altri slot
+  // (es. la stessa macchina per i laterali usata lunedì e venerdì).
+  function storico(slotId, nome, escludiId) {
+    const n = norm(nome); const out = [];
+    for (const r of stato.sedute) {
+      if (r.id === escludiId) continue;
+      let serie = r.serie.filter(s => s.slot === slotId && (!n || norm(s.esercizio) === n));
+      if (!serie.length && n) serie = r.serie.filter(s => norm(s.esercizio) === n);
+      if (serie.length) out.push({ rec: r, serie: serie.slice().sort((a, b) => a.n - b.n) });
+    }
+    return out.sort((a, b) => ordinaRec(a.rec, b.rec));
+  }
+  function andamento(slotId, nome) {
+    const st = storico(slotId, nome, null).filter(h => {
+      const w = settimanaById(h.rec.settimana); return !w || w.tipo !== 'Scarico';
+    });
+    const valori = st.map(h => ({ data: h.rec.data, v: migliore(h.serie), serie: h.serie })).filter(p => p.v > 0);
+    let calo = false;
+    if (valori.length >= 3) {
+      const n = valori.length;
+      const prima = Math.max(...valori.slice(0, n - 2).map(p => p.v));
+      calo = valori[n - 1].v < prima * 0.98 && valori[n - 2].v < prima * 0.98;
+    }
+    return { valori, calo };
+  }
+  function stimaMassimale() {
+    const recs = stato.sedute.filter(r => {
+      const w = settimanaById(r.settimana);
+      return (!w || w.tipo !== 'Scarico') && r.serie.some(s => s.slot === 'g1-panca' || s.slot === 'g4-panca');
+    }).sort(ordinaRec);
+    const ultimo = recs[recs.length - 1];
+    if (!ultimo) return null;
+    const v = migliore(ultimo.serie.filter(s => s.slot === 'g1-panca' || s.slot === 'g4-panca'));
+    return v ? arrotonda(v, 0.5) : null;
+  }
+
+  /* ---------- sovraccarico progressivo ---------- */
+  function incremento(kg) { return kg < 10 ? 1 : kg < 30 ? 2 : 2.5; }
+  function obiettivo(slot, w, ultima) {
+    const range = parseRange(slot.reps);
+    const n = slot.serie[w.colonna] || 0;
+    const coda = w.tipo === 'Overreaching' ? ' Ultima serie a cedimento o con una tecnica d\'intensità.' : '';
+    if (w.tipo === 'Scarico') {
+      if (!ultima) return { testo: `Scarico: ${n} serie leggere, lontano dal cedimento.` };
+      const top = Math.max(...ultima.serie.map(s => s.kg));
+      return { testo: `Scarico: ${n} serie con ${fmtNum(top)} kg o un po' meno, lontano dal cedimento. Niente record.`, kg: top };
+    }
+    if (!ultima || !range) {
+      if (w.id === 'S0') return { testo: 'Trova un carico con cui chiudi il range lasciando circa 3 ripetizioni, e scrivi come lo senti.' };
+      return { testo: range ? `Scegli un carico con cui fai ${range.min}–${range.max} ripetizioni a RIR ${w.rir}.${coda}` : `RIR ${w.rir}.${coda}` };
+    }
+    const top = Math.max(...ultima.serie.map(s => s.kg));
+    const alTop = ultima.serie.filter(s => s.kg === top);
+    const rt = rirNum(w.rir); const rTarget = rt == null ? 2 : rt;
+    const tuttoMax = alTop.every(s => s.reps >= range.max);
+    const facile = alTop.every(s => s.rir != null && s.rir >= rTarget + 2);
+    if (tuttoMax || facile) {
+      const kg = top + incremento(top);
+      return {
+        testo: `Aumenta il carico: ${fmtNum(kg)} kg (o il prossimo step della macchina), almeno ${range.min} ripetizioni.${coda}`,
+        kg, reps: Array(n).fill(range.min)
+      };
+    }
+    const reps = [];
+    for (let i = 0; i < n; i++) {
+      const prec = alTop[i] ? alTop[i].reps : (alTop.length ? alTop[alTop.length - 1].reps : range.min);
+      reps.push(Math.min(prec + 1, range.max));
+    }
+    return { testo: `Stesso carico, ${fmtNum(top)} kg: punta a ${reps.join(' · ')} ripetizioni.${coda}`, kg: top, reps };
+  }
+
+  /* ---------- segnali di overreaching ---------- */
+  function segnali(w) {
+    const out = []; const cali = [];
+    for (const sed of piano.sedute) for (const slot of sed.esercizi) {
+      if (andamento(slot.id, nomeEsercizio(slot)).calo) cali.push(nomeEsercizio(slot) || slot.target);
+    }
+    const ci = stato.checkin[w.id] || {};
+    const compilato = Object.keys(ci).some(k => k !== 'nota' && ci[k] != null);
+    const fatica = ci.sonno != null && ci.energia != null && ci.sonno <= 2 && ci.energia <= 2;
+    if (cali.length) out.push({ liv: cali.length >= 2 ? 'bad' : 'warn', testo: `Prestazione in calo da 2 sedute: ${cali.join(', ')}.` });
+    if (fatica) out.push({ liv: 'warn', testo: 'Sonno ed energia bassi questa settimana.' });
+    if (ci.dolori === 2) out.push({ liv: 'bad', testo: 'Dolori articolari evidenti.' });
+    else if (ci.dolori === 1) out.push({ liv: 'warn', testo: 'Dolori articolari lievi: tienili d\'occhio.' });
+    if (ci.schiena) out.push({ liv: 'bad', testo: 'Fastidio alla schiena: togli l\'esercizio che lo provoca e scrivimelo.' });
+    const forte = cali.length >= 2 || (fatica && cali.length >= 1) || ci.dolori === 2;
+    let verdetto;
+    if (w.tipo === 'Scarico') verdetto = { liv: 'ok', testo: 'Settimana di scarico: recupera, l\'adattamento arriva adesso.' };
+    else if (forte) verdetto = {
+      liv: 'bad',
+      testo: w.tipo === 'Overreaching'
+        ? 'Overreaching raggiunto: dopo questa settimana scarico, come da piano.'
+        : 'Overreaching raggiunto prima del previsto: valuta di anticipare lo scarico e mandami il resoconto.'
+    };
+    else if (w.tipo === 'Overreaching' && compilato && !out.length) verdetto = { liv: 'warn', testo: 'Nessun segno di overreaching in S4: possiamo valutare una seconda settimana di S4. Mandami il resoconto.' };
+    else if (out.length) verdetto = { liv: 'warn', testo: 'Qualche segnale da tenere d\'occhio: per ora si va avanti col piano.' };
+    else verdetto = { liv: 'ok', testo: 'In linea con il piano.' };
+    return { segnali: out, verdetto, compilato };
+  }
+
+  /* ---------- resoconto da incollare in chat ---------- */
+  function resoconto() {
+    const { w, manuale } = settimanaCorrente();
+    const r = [];
+    r.push(`Resoconto palestra · ${fmtData(oggi(), { day: 'numeric', month: 'long', year: 'numeric' })}`);
+    r.push(`${piano.titolo} (piano ${piano.versione}) · settimana ${w.nome}, ${w.tipo}, RIR ${w.rir}${manuale ? ' · impostata a mano' : ''}`);
+    const st = stimaMassimale();
+    r.push(`Massimale panca usato: ${fmtNum(massimale())} kg${st ? ` · stima dalle ultime serie: ${fmtNum(st)} kg` : ''}`);
+    r.push('', 'ESERCIZI SCELTI');
+    for (const sed of piano.sedute) for (const slot of sed.esercizi) {
+      const sc = stato.scelte[slot.id] || {};
+      r.push(`[${sed.id} ${sed.nome}] ${slot.target}: ${nomeEsercizio(slot) || '— non scelto'}${sc.nota ? ` · note: ${sc.nota}` : ''}`);
+    }
+    r.push('', 'SEDUTE (ultimi 14 giorni)');
+    const limite = isoLocale(new Date(Date.now() - 14 * 864e5));
+    const recs = stato.sedute.filter(x => x.data >= limite && x.serie.length).sort(ordinaRec);
+    if (!recs.length) r.push('Nessuna seduta registrata.');
+    for (const rec of recs) {
+      const sed = sedutaById(rec.sedutaId);
+      r.push(`${fmtData(rec.data, { weekday: 'short', day: 'numeric', month: 'short' })} · ${sed ? sed.nome : rec.sedutaId} (${rec.settimana})`);
+      const per = {};
+      for (const s of rec.serie.slice().sort((a, b) => a.n - b.n)) (per[s.slot] = per[s.slot] || []).push(s);
+      const ordine = sed ? sed.esercizi.map(e => e.id).concat(Object.keys(per).filter(k => !sed.esercizi.some(e => e.id === k))) : Object.keys(per);
+      for (const id of ordine) {
+        const ss = per[id]; if (!ss) continue;
+        r.push(`  ${ss[0].esercizio || id}: ${ss.map(s => `${fmtNum(s.kg)}×${s.reps}${s.rir != null ? '@' + s.rir : ''}`).join(' · ')}`);
+      }
+      if (rec.nota) r.push(`  note: ${rec.nota}`);
+    }
+    r.push('');
+    const ci = stato.checkin[w.id];
+    if (ci) {
+      const dol = ['nessuno', 'lievi', 'evidenti'][ci.dolori];
+      r.push(`CHECK-IN ${w.nome}: sonno ${ci.sonno ?? '–'}/5, energia ${ci.energia ?? '–'}/5, sensazioni ${ci.sensazioni ?? '–'}/5, dolori articolari ${dol || '–'}, schiena ${ci.schiena ? 'fastidio' : 'ok'}${ci.nota ? ` · ${ci.nota}` : ''}`);
+    }
+    const sg = segnali(w);
+    r.push(`SEGNALI: ${sg.verdetto.testo}${sg.segnali.length ? ' ' + sg.segnali.map(s => s.testo).join(' ') : ''}`);
+    return r.join('\n');
+  }
+
+  /* ---------- timer di recupero ---------- */
+  const timer = { fine: 0, id: null, etichetta: '', suonato: false };
+  let actx = null;
+  function audio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!actx) actx = new AC();
+      if (actx.state === 'suspended') actx.resume();
+      return actx;
+    } catch (e) { return null; }
+  }
+  function suona() {
+    try { if (navigator.vibrate) navigator.vibrate([250, 120, 250]); } catch (e) { /* niente vibrazione */ }
+    const ctx = audio(); if (!ctx) return;
+    [0, 0.28].forEach(t0 => {
+      const o = ctx.createOscillator(); const g = ctx.createGain();
+      o.frequency.value = 880; o.connect(g); g.connect(ctx.destination);
+      const t = ctx.currentTime + t0;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+      o.start(t); o.stop(t + 0.2);
+    });
+  }
+  function avviaTimer(sec, etichetta) {
+    timer.fine = Date.now() + sec * 1000; timer.etichetta = etichetta; timer.suonato = false;
+    const el = document.getElementById('timer');
+    el.classList.add('on'); el.classList.remove('end');
+    clearInterval(timer.id); timer.id = setInterval(tick, 250); tick();
+  }
+  function fermaTimer() {
+    clearInterval(timer.id); timer.id = null; timer.fine = 0;
+    document.getElementById('timer').classList.remove('on', 'end');
+  }
+  function tick() {
+    if (!timer.fine) return;
+    const resto = Math.ceil((timer.fine - Date.now()) / 1000);
+    const el = document.getElementById('timer');
+    const t = document.getElementById('timer-t'); const lab = document.getElementById('timer-lab');
+    if (resto <= 0) {
+      t.textContent = '0:00'; lab.textContent = 'Recupero finito: vai con la prossima serie';
+      el.classList.add('end');
+      if (!timer.suonato) { timer.suonato = true; suona(); }
+      if (resto < -45) fermaTimer();
+    } else {
+      t.textContent = `${Math.floor(resto / 60)}:${z(resto % 60)}`;
+      lab.textContent = `Recupero · ${timer.etichetta}`;
+    }
+  }
+
+  /* ---------- schermo acceso durante la seduta ---------- */
+  let lock = null;
+  async function schermo(on) {
+    try {
+      if (on && 'wakeLock' in navigator && !lock) {
+        lock = await navigator.wakeLock.request('screen');
+        lock.addEventListener('release', () => { lock = null; });
+      } else if (!on && lock) { await lock.release(); lock = null; }
+    } catch (e) { lock = null; }
+  }
+
+  /* ---------- interfaccia ---------- */
+  function rotta() {
+    const p = location.hash.replace(/^#\/?/, '').split('/');
+    return { vista: p[0] || 'oggi', arg: p[1] ? decodeURIComponent(p[1]) : null };
+  }
+  function setTop(titolo, opz) {
+    opz = opz || {};
+    $top.innerHTML = `${opz.back ? '<button class="back" type="button" data-action="indietro" aria-label="Indietro">‹</button>' : ''}<h1>${esc(titolo)}</h1>${opz.chip || ''}`;
+  }
+  function chipSettimana(info) {
+    const { w, manuale } = info;
+    const cls = w.tipo === 'Scarico' ? 'ok' : w.tipo === 'Overreaching' ? 'warn' : 'gold';
+    return `<span class="chip ${cls}">${esc(w.nome)}${manuale ? ' ✎' : ''} · RIR ${esc(w.rir)}</span>`;
+  }
+  function serieFatte(sedId, wid) {
+    return stato.sedute.filter(r => r.sedutaId === sedId && r.settimana === wid).reduce((a, r) => a + r.serie.length, 0);
+  }
+  function seriePreviste(sed, w) { return sed.esercizi.reduce((a, s) => a + numeroSerie(s, sed, w), 0); }
+
+  function render() {
+    if (!piano) return;
+    const r = rotta();
+    document.querySelectorAll('nav.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === (r.vista === 'seduta' ? 'oggi' : r.vista)));
+    if (r.vista !== 'seduta') schermo(false);
+    if (r.vista === 'seduta') vistaSeduta(r.arg);
+    else if (r.vista === 'progressi') vistaProgressi();
+    else if (r.vista === 'settimana') vistaSettimana(r.arg);
+    else if (r.vista === 'altro') vistaAltro();
+    else vistaOggi();
+  }
+
+  function vistaOggi() {
+    const info = settimanaCorrente(); const { w, manuale, fuori } = info;
+    setTop('Palestra', { chip: chipSettimana(info) });
+    const g = new Date().getDay();
+    const sedOggi = piano.sedute.find(s => s.giorno === g);
+    let h = `<div class="card hero">
+      <div class="spread"><h3>${esc(w.nome)} · ${esc(w.tipo)}</h3><span class="chip gold">RIR ${esc(w.rir)}</span></div>
+      <p class="mute small">${fmtData(w.dal)} – ${fmtData(w.al)}${manuale ? ' · impostata a mano' : ''}</p>
+      <p>${esc(w.nota || '')}</p>
+      ${fuori === 'dopo' ? '<p class="small">Mesociclo finito: test di 3 ripetizioni massimali con fermo alla panca, poi mandami il resoconto da Altro.</p>' : ''}
+    </div>`;
+    if (w.id === 'S0') {
+      let tot = 0, scelti = 0;
+      for (const sed of piano.sedute) for (const slot of sed.esercizi) { tot++; if (nomeEsercizio(slot)) scelti++; }
+      h += `<div class="card"><div class="spread"><b>Esercizi scelti</b><span class="num">${scelti} / ${tot}</span></div>
+        <div class="bar"><i style="width:${Math.round(scelti / tot * 100)}%"></i></div>
+        <p class="small mute">In ogni seduta scrivi l'esercizio sopra al target. Quando hai finito: Altro → Copia resoconto.</p></div>`;
+    }
+    if (sedOggi) {
+      const rec = recordDi(sedOggi.id, oggi(), false);
+      const iniziata = rec && rec.serie.length;
+      h += `<h2>Oggi</h2><div class="card">
+        <p class="mute small" style="margin:0 0 4px">${esc(sedOggi.nome)} · ${esc(sedOggi.id)}</p>
+        <h3>${esc(sedOggi.titolo)}</h3>
+        <p class="mute small">${seriePreviste(sedOggi, w)} serie previste${iniziata ? ` · ${rec.serie.length} già registrate` : ''}</p>
+        <a class="btn primary block" style="margin-top:12px" href="#/seduta/${sedOggi.id}">${iniziata ? 'Continua la seduta' : 'Inizia la seduta'}</a>
+      </div>`;
+    } else {
+      const prossima = piano.sedute.find(s => s.giorno > g && !serieFatte(s.id, w.id)) || piano.sedute.find(s => !serieFatte(s.id, w.id));
+      h += `<h2>Oggi</h2><div class="card"><h3>Riposo</h3>
+        ${prossima ? `<p class="mute small">Prossima: ${esc(prossima.nome)} · ${esc(prossima.titolo)}</p>
+        <a class="btn block" style="margin-top:12px" href="#/seduta/${prossima.id}">Apri ${esc(prossima.nome)}</a>` : '<p class="mute small">Settimana completata.</p>'}
+      </div>`;
+    }
+    h += '<h2>Questa settimana</h2>';
+    for (const sed of piano.sedute) {
+      const fatte = serieFatte(sed.id, w.id); const prev = seriePreviste(sed, w);
+      h += `<div class="card"><a class="session-link ${fatte ? 'done' : ''}" href="#/seduta/${sed.id}">
+        <span class="day">${fatte ? '✓' : esc(sed.nome.slice(0, 3))}</span>
+        <span class="txt"><b>${esc(sed.nome)}</b><span>${esc(sed.titolo)}</span></span>
+        <span class="num mute small">${fatte}/${prev}</span></a></div>`;
+    }
+    const sg = segnali(w);
+    if (sg.segnali.length || sg.verdetto.liv !== 'ok') {
+      h += `<a class="card" style="display:block;text-decoration:none;color:inherit" href="#/settimana">
+        <div class="signal"><span class="dot ${sg.verdetto.liv}"></span><span>${esc(sg.verdetto.testo)}</span></div></a>`;
+    }
+    $app.innerHTML = h;
+  }
+
+  function vistaSeduta(id) {
+    const sed = sedutaById(id);
+    if (!sed) { location.hash = '#/'; return; }
+    const info = settimanaCorrente(); const { w } = info;
+    const rec = recordDi(sed.id, oggi(), false);
+    setTop(`${sed.nome} · ${sed.id}`, { back: true, chip: chipSettimana(info) });
+    let h = `<p class="mute small" style="margin:0 4px 12px">${esc(sed.titolo)} · ${esc(w.nome)} ${esc(w.tipo)} · ${fmtData(oggi(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>`;
+    sed.esercizi.forEach(slot => { h += cardEsercizio(sed, slot, w, rec); });
+    h += `<div class="card"><label class="q" for="nota-seduta">Note della seduta</label>
+      <textarea id="nota-seduta" data-change="nota-seduta" data-sed="${sed.id}" placeholder="Com'è andata, cosa cambiare…">${esc(rec ? rec.nota : '')}</textarea>
+      <p class="small mute">Ogni serie confermata è già salvata sul telefono.</p></div>`;
+    $app.innerHTML = h;
+    if (stato.impostazioni.schermoAcceso) schermo(true);
+  }
+
+  function cardEsercizio(sed, slot, w, rec) {
+    const nome = nomeEsercizio(slot);
+    const sc = stato.scelte[slot.id] || {};
+    const n = numeroSerie(slot, sed, w);
+    const st = storico(slot.id, nome, rec && rec.id);
+    const ultima = st[st.length - 1];
+    const loggate = rec ? rec.serie.filter(s => s.slot === slot.id) : [];
+    const step = piano.panca.arrotondamento || 2.5;
+    let goal; let righe;
+    if (slot.panca) {
+      const blocchi = blocchiPanca(sed, w);
+      goal = blocchi.map(b => `${b.nota ? esc(b.nota) + ': ' : ''}<b>${b.serie} × ${b.reps}</b> a <b>${fmtNum(arrotonda(massimale() * b.pct, step))} kg</b>, RIR ${esc(b.rir)}`).join('<br>');
+      righe = righePanca(sed, w).map((r, i) => ({ n: i + 1, kg: r.kg, reps: r.reps, rir: r.rir, lbl: r.lbl }));
+      if (loggate.length) goal += `<br><span class="mute">Massimale stimato dalle serie di oggi: ${fmtNum(arrotonda(migliore(loggate), 0.5))} kg (usato: ${fmtNum(massimale())} kg)</span>`;
+    } else {
+      const ob = obiettivo(slot, w, ultima);
+      goal = esc(ob.testo);
+      righe = Array.from({ length: n }, (_, i) => ({
+        n: i + 1,
+        kg: ob.kg != null ? ob.kg : (ultima && ultima.serie[i] ? ultima.serie[i].kg : null),
+        reps: ob.reps ? ob.reps[i] : null,
+        rir: rirNum(w.rir)
+      }));
+    }
+    const maxN = Math.max(n + (extra[slot.id] || 0), ...loggate.map(s => s.n), 0);
+    for (let i = righe.length; i < maxN; i++) {
+      const prima = righe[righe.length - 1];
+      righe.push({ n: i + 1, kg: prima ? prima.kg : null, reps: null, rir: prima ? prima.rir : null, lbl: i === n ? 'Serie in più' : '' });
+    }
+    const chips = [
+      `<span class="chip">${n} serie</span>`,
+      slot.panca ? '' : `<span class="chip">${esc(slot.reps)} reps</span>`,
+      `<span class="chip">RIR ${esc(w.rir)}</span>`,
+      `<span class="chip">recupero ${fmtSec(slot.recupero || 90)}</span>`,
+      slot.superserie ? `<span class="chip gold">superserie ${esc(slot.superserie)}</span>` : ''
+    ].join('');
+    const ultimaTxt = ultima
+      ? `<p class="hint">Ultima volta (${fmtData(ultima.rec.data)}): <b class="num">${ultima.serie.map(s => `${fmtNum(s.kg)}×${s.reps}`).join(' · ')}</b></p>`
+      : '';
+    return `<div class="card ex" id="ex-${slot.id}">
+      <div class="target">${slot.superserie ? `<span class="ss">${esc(slot.superserie)} · </span>` : ''}${esc(slot.target)}</div>
+      <input class="name" type="text" data-change="nome" data-slot="${slot.id}" value="${esc(nome)}" placeholder="Scrivi l'esercizio scelto" autocomplete="off" aria-label="Esercizio scelto per ${esc(slot.target)}">
+      <div class="meta">${chips}</div>
+      ${ultimaTxt}
+      <div class="goal">${goal}</div>
+      <div class="sets-head"><span>#</span><span>kg</span><span>reps</span><span>RIR</span><span></span></div>
+      <div class="sets">${righe.map(r => rigaSerie(slot, r, loggate.find(s => s.n === r.n))).join('')}</div>
+      <div class="ex-foot">
+        <button class="btn ghost" type="button" data-action="serie-extra" data-slot="${slot.id}">+ serie</button>
+        ${loggate.length ? `<button class="btn ghost" type="button" data-action="elimina-serie" data-slot="${slot.id}">Elimina l'ultima</button>` : ''}
+      </div>
+      <details class="more"${sc.nota ? ' open' : ''}><summary>Note su questo esercizio</summary>
+        <textarea data-change="nota-slot" data-slot="${slot.id}" placeholder="Dove lo senti, fastidi, regolazioni della macchina">${esc(sc.nota || '')}</textarea>
+      </details>
+      ${slot.nota ? `<p class="note">${esc(slot.nota)}</p>` : ''}
+    </div>`;
+  }
+
+  function rigaSerie(slot, r, fatta) {
+    const key = `${slot.id}|${r.n}`; const b = bozze[key] || {};
+    const kg = fatta ? fatta.kg : (b.kg != null ? b.kg : r.kg);
+    const reps = fatta ? fatta.reps : (b.reps != null ? b.reps : (slot.panca && r.reps != null ? r.reps : ''));
+    const rir = fatta ? fatta.rir : (b.rir != null ? b.rir : r.rir);
+    const opzioni = ['', 0, 1, 2, 3, 4, 5].map(v => {
+      const sel = rir != null && v !== '' && Number(v) === Number(rir) ? ' selected' : (v === '' && (rir == null || rir === '') ? ' selected' : '');
+      return `<option value="${v}"${sel}>${v === '' ? 'RIR' : v === 5 ? '5+' : v}</option>`;
+    }).join('');
+    return `${r.lbl ? `<div class="lbl">${esc(r.lbl)}</div>` : ''}
+      <div class="set${fatta ? ' done' : ''}" data-slot="${slot.id}" data-n="${r.n}">
+        <div class="n num">${r.n}</div>
+        <div class="field"><input inputmode="decimal" data-f="kg" value="${typeof kg === 'string' ? esc(kg) : fmtInput(kg)}" placeholder="–" aria-label="Chili, serie ${r.n}"><span class="u">kg</span></div>
+        <div class="field"><input inputmode="numeric" data-f="reps" value="${esc(reps)}" placeholder="${r.reps != null ? r.reps : '–'}" aria-label="Ripetizioni, serie ${r.n}"><span class="u">reps</span></div>
+        <div class="field"><select data-f="rir" aria-label="RIR, serie ${r.n}">${opzioni}</select></div>
+        <button type="button" class="check" data-action="serie" aria-label="${fatta ? 'Aggiorna' : 'Conferma'} serie ${r.n}">${fatta ? '✓' : '○'}</button>
+      </div>`;
+  }
+
+  function ridisegnaCard(slotId) {
+    const { sed, slot } = trovaSlot(slotId);
+    const el = document.getElementById(`ex-${slotId}`);
+    if (!sed || !el) return;
+    const { w } = settimanaCorrente();
+    el.outerHTML = cardEsercizio(sed, slot, w, recordDi(sed.id, oggi(), false));
+  }
+
+  function confermaSerie(row) {
+    const slotId = row.dataset.slot; const n = Number(row.dataset.n);
+    const kg = leggiNum(row.querySelector('[data-f=kg]').value);
+    const reps = leggiNum(row.querySelector('[data-f=reps]').value);
+    const rirV = row.querySelector('[data-f=rir]').value;
+    const rir = rirV === '' ? null : Number(rirV);
+    if (!(kg >= 0) || !(reps > 0) || !Number.isInteger(reps)) { toast('Scrivi chili e ripetizioni'); return; }
+    audio();
+    const { sed, slot } = trovaSlot(slotId);
+    if (!slot) return;
+    const rec = recordDi(sed.id, oggi(), true);
+    const nome = nomeEsercizio(slot);
+    const i = rec.serie.findIndex(s => s.slot === slotId && s.n === n);
+    const voce = { slot: slotId, esercizio: nome, n, kg, reps, rir, ts: Date.now() };
+    const aggiornata = i >= 0;
+    if (aggiornata) { voce.ts = rec.serie[i].ts; rec.serie[i] = voce; } else rec.serie.push(voce);
+    delete bozze[`${slotId}|${n}`];
+    salva();
+    ridisegnaCard(slotId);
+    if (aggiornata) { toast('Serie aggiornata'); return; }
+    const idx = sed.esercizi.indexOf(slot); const dopo = sed.esercizi[idx + 1];
+    if (slot.superserie && dopo && dopo.superserie === slot.superserie) {
+      toast(`Superserie: passa subito a ${nomeEsercizio(dopo) || dopo.target.split('·')[0].trim()}`);
+    } else {
+      avviaTimer(slot.recupero || 90, nome || slot.target.split('·')[0].trim());
+    }
+  }
+
+  function sparkline(valori) {
+    if (!valori.length) return '';
+    const vs = valori.map(p => p.v); const min = Math.min(...vs); const max = Math.max(...vs);
+    const span = max - min || 1;
+    const pts = vs.map((v, i) => [vs.length === 1 ? 50 : 4 + i * (92 / (vs.length - 1)), 36 - ((v - min) / span) * 30]);
+    const last = pts[pts.length - 1];
+    return `<svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
+      ${pts.length > 1 ? `<polyline points="${pts.map(p => p.map(x => x.toFixed(1)).join(',')).join(' ')}" vector-effect="non-scaling-stroke"/>` : ''}
+      <line x1="${last[0].toFixed(1)}" y1="${last[1].toFixed(1)}" x2="${last[0].toFixed(1)}" y2="${last[1].toFixed(1)}" stroke="var(--gold)" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+  }
+
+  function vistaProgressi() {
+    const info = settimanaCorrente();
+    setTop('Progressi', { chip: chipSettimana(info) });
+    let h = ''; let qualcosa = false;
+    const stima = stimaMassimale();
+    h += `<div class="card"><div class="spread"><h3>Panca con fermo</h3><span class="chip gold">${fmtNum(massimale())} kg</span></div>
+      <p class="mute small">Massimale usato per i carichi${stima ? ` · stima dall'ultima seduta: <b class="num" style="color:var(--ink)">${fmtNum(stima)} kg</b>` : ''}</p></div>`;
+    const visti = new Set();
+    for (const sed of piano.sedute) {
+      let blocco = '';
+      for (const slot of sed.esercizi) {
+        const nome = nomeEsercizio(slot);
+        const chiave = norm(nome) || slot.id;
+        if (visti.has(chiave)) continue;
+        const a = andamento(slot.id, nome);
+        if (!a.valori.length) continue;
+        visti.add(chiave); qualcosa = true;
+        const ult = a.valori[a.valori.length - 1];
+        const best = Math.max(...a.valori.map(p => p.v));
+        blocco += `<div class="card">
+          <div class="spread"><b>${esc(nome || slot.target)}</b>${a.calo ? '<span class="chip bad">in calo</span>' : ''}</div>
+          <p class="mute small" style="margin:2px 0 0">${esc(slot.target)}</p>
+          ${sparkline(a.valori)}
+          <p class="small" style="margin-top:6px">Ultima (${fmtData(ult.data)}): <b class="num">${ult.serie.map(s => `${fmtNum(s.kg)}×${s.reps}`).join(' · ')}</b></p>
+          <p class="small mute num">Forza stimata: ${fmtNum(arrotonda(ult.v, 0.5))} kg · migliore ${fmtNum(arrotonda(best, 0.5))} kg · ${a.valori.length} ${a.valori.length === 1 ? 'seduta' : 'sedute'}</p>
+        </div>`;
+      }
+      if (blocco) h += `<h2>${esc(sed.nome)}</h2>${blocco}`;
+    }
+    if (!qualcosa) h += '<p class="empty">Ancora nessuna serie registrata. I grafici compaiono dalla prima seduta.</p>';
+    else h += '<p class="small mute" style="margin:4px">La forza stimata mette insieme carico, ripetizioni e RIR della serie migliore: serve a vedere la tendenza, non è un massimale vero.</p>';
+    $app.innerHTML = h;
+  }
+
+  function vistaSettimana(arg) {
+    const corr = settimanaCorrente();
+    const w = (arg && settimanaById(arg)) || corr.w;
+    setTop('Settimana', { chip: chipSettimana(corr) });
+    const sg = segnali(w);
+    const ci = stato.checkin[w.id] || {};
+    let h = `<div class="field" style="margin-bottom:12px"><select data-change="vai-settimana" aria-label="Settimana">
+      ${piano.settimane.map(x => `<option value="${x.id}"${x.id === w.id ? ' selected' : ''}>${esc(x.nome)} · ${esc(x.tipo)} (${fmtData(x.dal)} – ${fmtData(x.al)})</option>`).join('')}
+    </select></div>`;
+    h += `<div class="card"><h3>Come sta andando</h3>
+      <div class="signal"><span class="dot ${sg.verdetto.liv}"></span><span><b>${esc(sg.verdetto.testo)}</b></span></div>
+      ${sg.segnali.map(s => `<div class="signal"><span class="dot ${s.liv}"></span><span>${esc(s.testo)}</span></div>`).join('')}
+      ${!sg.compilato && w.tipo !== 'Scarico' ? '<p class="small mute">Compila il check-in qui sotto verso fine settimana: serve per capire se l\'overreaching arriva prima o dopo.</p>' : ''}
+      ${w.id === corr.w.id && w.tipo !== 'Scarico' ? '<button class="btn block" type="button" data-action="scarico-ora" style="margin-top:10px">Anticipa lo scarico</button>' : ''}
+    </div>`;
+    // volume previsto e fatto per muscolo
+    const prev = {}; const fatto = {};
+    for (const sed of piano.sedute) for (const slot of sed.esercizi) prev[slot.muscolo] = (prev[slot.muscolo] || 0) + numeroSerie(slot, sed, w);
+    for (const r of stato.sedute) if (r.settimana === w.id) for (const s of r.serie) {
+      const m = trovaSlot(s.slot).slot; if (m) fatto[m.muscolo] = (fatto[m.muscolo] || 0) + 1;
+    }
+    h += `<div class="card"><h3>Serie della settimana</h3><table><thead><tr><th>Muscolo</th><th class="r">Fatte / previste</th></tr></thead><tbody>
+      ${muscoli().map(m => {
+        const p = prev[m] || 0; const f = fatto[m] || 0;
+        return `<tr><td>${esc(m)}<div class="bar"><i style="width:${p ? Math.min(100, Math.round(f / p * 100)) : 0}%"></i></div></td><td class="r num">${f} / ${p}</td></tr>`;
+      }).join('')}
+    </tbody></table></div>`;
+    const scala = (k, max, etichette) => {
+      const vals = etichette ? etichette.map((_, i) => i) : Array.from({ length: max }, (_, i) => i + 1);
+      return `<div class="scale${etichette ? ' three' : ''}">${vals.map(v => `<button type="button" data-action="ci" data-w="${w.id}" data-k="${k}" data-v="${v}" class="${ci[k] === v ? 'on' : ''}">${etichette ? etichette[v] : v}</button>`).join('')}</div>`;
+    };
+    h += `<div class="card"><h3>Check-in di ${esc(w.nome)}</h3>
+      <label class="q">Sonno (1 pessimo · 5 ottimo)</label>${scala('sonno', 5)}
+      <label class="q">Energia in palestra</label>${scala('energia', 5)}
+      <label class="q">Sensazioni muscolari, pump</label>${scala('sensazioni', 5)}
+      <label class="q">Dolori articolari</label>${scala('dolori', 0, ['Nessuno', 'Lievi', 'Evidenti'])}
+      <label class="q">Fastidio alla schiena</label>
+      <div class="scale three"><button type="button" data-action="ci" data-w="${w.id}" data-k="schiena" data-v="0" class="${ci.schiena === false ? 'on' : ''}">No</button><button type="button" data-action="ci" data-w="${w.id}" data-k="schiena" data-v="1" class="${ci.schiena === true ? 'on' : ''}">Sì</button></div>
+      <label class="q" for="ci-nota">Note</label>
+      <textarea id="ci-nota" data-change="ci-nota" data-w="${w.id}" placeholder="Stress, studio, alimentazione, qualsiasi cosa conti">${esc(ci.nota || '')}</textarea>
+    </div>`;
+    $app.innerHTML = h;
+  }
+
+  function vistaAltro() {
+    const info = settimanaCorrente();
+    setTop('Altro', { chip: chipSettimana(info) });
+    const stima = stimaMassimale();
+    const man = stato.impostazioni.settimanaManuale;
+    const testo = resoconto();
+    $app.innerHTML = `
+      <div class="card"><h3>Resoconto per Claude</h3>
+        <p class="small mute">Esercizi scelti, serie degli ultimi 14 giorni, check-in e segnali. Copialo e incollalo in chat: da lì adattiamo il piano.</p>
+        <div class="row" style="margin-top:10px"><button class="btn primary" type="button" data-action="copia">Copia resoconto</button>
+        ${navigator.share ? '<button class="btn" type="button" data-action="condividi">Condividi</button>' : ''}</div>
+        <details class="more"><summary>Anteprima</summary><textarea readonly id="anteprima" style="min-height:220px;font-size:13px">${esc(testo)}</textarea></details>
+      </div>
+      <div class="card"><h3>Panca</h3>
+        <label class="q" for="massimale">Massimale stimato con fermo (kg)</label>
+        <div class="field" style="margin:6px 0"><input id="massimale" inputmode="decimal" data-change="massimale" value="${fmtInput(stato.impostazioni.massimale)}" placeholder="${fmtInput(piano.panca.massimale)} (dal piano)"></div>
+        <p class="small mute">Se il lunedì le serie escono con 1 ripetizione in più del RIR previsto, alzalo di 2,5 kg; con 1 in meno, abbassalo. Vuoto = valore del piano.</p>
+        ${stima ? `<button class="btn" type="button" data-action="usa-stima" data-v="${stima}">Usa la stima: ${fmtNum(stima)} kg</button>` : ''}
+      </div>
+      <div class="card"><h3>Settimana del piano</h3>
+        <div class="field" style="margin:6px 0"><select data-change="settimana-manuale" aria-label="Settimana del piano">
+          <option value=""${!man ? ' selected' : ''}>Automatica, in base alla data</option>
+          ${piano.settimane.map(x => `<option value="${x.id}"${man === x.id ? ' selected' : ''}>${esc(x.nome)} · ${esc(x.tipo)}</option>`).join('')}
+        </select></div>
+        <p class="small mute">Per anticipare lo scarico o ripetere una settimana. Quando cambiamo il piano aggiorno io le date.</p>
+      </div>
+      <div class="card"><h3>Backup</h3>
+        <p class="small mute">Le serie restano solo in questo browser del telefono: se cancelli i dati del sito o cambi telefono si perdono. Scarica un backup ogni tanto.</p>
+        <div class="row" style="margin-top:10px"><button class="btn" type="button" data-action="backup">Scarica backup</button>
+        <button class="btn" type="button" data-action="importa">Importa backup</button></div>
+        <input type="file" id="file-import" accept="application/json,.json" hidden>
+      </div>
+      <div class="card"><h3>Durante la seduta</h3>
+        <label class="row" style="min-height:44px"><input type="checkbox" data-change="schermo" ${stato.impostazioni.schermoAcceso ? 'checked' : ''} style="width:22px;height:22px">
+        <span>Tieni lo schermo acceso</span></label>
+      </div>
+      <div class="card"><h3>Usala come app</h3>
+        <p class="small mute">iPhone: Condividi → Aggiungi alla schermata Home. Android: menu ⋮ → Installa app. Funziona anche senza rete.</p>
+        <p class="small mute">Piano: ${esc(piano.titolo)} · versione ${esc(piano.versione)}</p>
+      </div>
+      <button class="btn danger block" type="button" data-action="reset">Cancella tutti i dati</button>`;
+  }
+
+  async function copia(testo) {
+    try { await navigator.clipboard.writeText(testo); toast('Resoconto copiato: incollalo in chat'); return; } catch (e) { /* uso il metodo vecchio */ }
+    const ta = document.getElementById('anteprima');
+    if (ta) {
+      ta.closest('details').open = true; ta.focus(); ta.select();
+      try { document.execCommand('copy'); toast('Resoconto copiato'); } catch (e) { toast('Seleziona il testo e copialo a mano'); }
+    }
+  }
+
+  function scaricaBackup() {
+    const blob = new Blob([JSON.stringify(stato, null, 1)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `palestra-backup-${oggi()}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  /* ---------- eventi ---------- */
+  document.addEventListener('click', ev => {
+    const el = ev.target.closest('[data-action]');
+    if (!el) return;
+    const a = el.dataset.action;
+    if (a === 'serie') confermaSerie(el.closest('.set'));
+    else if (a === 'serie-extra') { extra[el.dataset.slot] = (extra[el.dataset.slot] || 0) + 1; ridisegnaCard(el.dataset.slot); }
+    else if (a === 'elimina-serie') {
+      const { sed } = trovaSlot(el.dataset.slot); const rec = recordDi(sed.id, oggi(), false);
+      if (!rec) return;
+      const mie = rec.serie.filter(s => s.slot === el.dataset.slot);
+      const ultima = mie.reduce((m, s) => (!m || s.n > m.n ? s : m), null);
+      if (ultima && confirm(`Eliminare la serie ${ultima.n} (${fmtNum(ultima.kg)} kg × ${ultima.reps})?`)) {
+        rec.serie.splice(rec.serie.indexOf(ultima), 1); salva(); ridisegnaCard(el.dataset.slot);
+      }
+    }
+    else if (a === 'timer-add') { if (timer.fine) { timer.fine = Math.max(timer.fine, Date.now()) + 15000; timer.suonato = false; document.getElementById('timer').classList.remove('end'); tick(); } }
+    else if (a === 'timer-stop') fermaTimer();
+    else if (a === 'indietro') { if (history.length > 1) history.back(); else location.hash = '#/'; }
+    else if (a === 'ci') {
+      const wid = el.dataset.w; const k = el.dataset.k; const v = Number(el.dataset.v);
+      const ci = stato.checkin[wid] = stato.checkin[wid] || {};
+      if (k === 'schiena') ci.schiena = v === 1; else ci[k] = ci[k] === v ? undefined : v;
+      salva(); const y = window.scrollY; vistaSettimana(wid); window.scrollTo(0, y);
+    }
+    else if (a === 'scarico-ora') {
+      if (confirm('Passare subito alla settimana di scarico? Puoi tornare alla modalità automatica da Altro.')) {
+        stato.impostazioni.settimanaManuale = 'SC'; salva(); toast('Scarico attivato'); render();
+      }
+    }
+    else if (a === 'copia') copia(resoconto());
+    else if (a === 'condividi') navigator.share({ title: 'Resoconto palestra', text: resoconto() }).catch(() => {});
+    else if (a === 'backup') scaricaBackup();
+    else if (a === 'importa') document.getElementById('file-import').click();
+    else if (a === 'usa-stima') { stato.impostazioni.massimale = Number(el.dataset.v); salva(); toast('Massimale aggiornato'); render(); }
+    else if (a === 'reset') {
+      if (confirm('Cancellare tutte le serie, le scelte e i check-in da questo telefono?') && confirm('Sicuro? Senza backup non si recuperano.')) {
+        stato = nuovoStato(); stato.pianoVisto = piano.versione; salva(); toast('Dati cancellati'); render();
+      }
+    }
+  });
+
+  document.addEventListener('input', ev => {
+    const f = ev.target.dataset && ev.target.dataset.f;
+    if (!f) return;
+    const row = ev.target.closest('.set'); if (!row) return;
+    const key = `${row.dataset.slot}|${row.dataset.n}`;
+    const b = bozze[key] = bozze[key] || {};
+    b[f] = f === 'rir' ? (ev.target.value === '' ? null : Number(ev.target.value)) : ev.target.value;
+  });
+
+  document.addEventListener('change', ev => {
+    const t = ev.target; const c = t.dataset && t.dataset.change;
+    if (c === 'nome') {
+      const slotId = t.dataset.slot; const nome = t.value.trim();
+      const sc = stato.scelte[slotId] = stato.scelte[slotId] || {};
+      sc.nome = nome;
+      const { sed } = trovaSlot(slotId); const rec = sed && recordDi(sed.id, oggi(), false);
+      if (rec) rec.serie.forEach(s => { if (s.slot === slotId) s.esercizio = nome; });
+      salva(); ridisegnaCard(slotId);
+    } else if (c === 'nota-slot') {
+      const sc = stato.scelte[t.dataset.slot] = stato.scelte[t.dataset.slot] || {};
+      sc.nota = t.value.trim(); salva();
+    } else if (c === 'nota-seduta') {
+      const rec = recordDi(t.dataset.sed, oggi(), true); rec.nota = t.value.trim(); salva();
+    } else if (c === 'massimale') {
+      const v = leggiNum(t.value);
+      stato.impostazioni.massimale = v > 0 ? v : null; salva(); toast('Massimale salvato');
+    } else if (c === 'settimana-manuale') {
+      stato.impostazioni.settimanaManuale = t.value || null; salva(); toast(t.value ? 'Settimana impostata a mano' : 'Settimana automatica'); render();
+    } else if (c === 'vai-settimana') {
+      location.hash = `#/settimana/${t.value}`;
+    } else if (c === 'ci-nota') {
+      const ci = stato.checkin[t.dataset.w] = stato.checkin[t.dataset.w] || {};
+      ci.nota = t.value.trim(); salva();
+    } else if (c === 'schermo') {
+      stato.impostazioni.schermoAcceso = t.checked; salva();
+    } else if (t.id === 'file-import' && t.files && t.files[0]) {
+      const fr = new FileReader();
+      fr.onload = () => {
+        try {
+          const s = JSON.parse(fr.result);
+          if (!s || s.versione !== 1 || !Array.isArray(s.sedute)) throw new Error('formato');
+          if (confirm(`Importare il backup? Sostituisce i dati attuali (${stato.sedute.length} sedute) con quelli del file (${s.sedute.length} sedute).`)) {
+            localStorage.setItem(KEY, JSON.stringify(s)); stato = carica(); toast('Backup importato'); render();
+          }
+        } catch (e) { toast('Il file non è un backup valido'); }
+        t.value = '';
+      };
+      fr.readAsText(t.files[0]);
+    }
+  });
+
+  window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (timer.fine) tick();
+    if (rotta().vista === 'seduta' && stato.impostazioni.schermoAcceso) schermo(true);
+  });
+
+  /* ---------- avvio ---------- */
+  async function caricaPiano() {
+    try {
+      const r = await fetch('piano.json', { cache: 'no-cache' });
+      if (!r.ok) throw new Error(String(r.status));
+      piano = await r.json();
+      try { localStorage.setItem(KEY_PIANO, JSON.stringify(piano)); } catch (e) { /* solo cache */ }
+    } catch (e) {
+      try { piano = JSON.parse(localStorage.getItem(KEY_PIANO)); } catch (_) { piano = null; }
+    }
+    if (!piano) {
+      $app.innerHTML = '<p class="empty">Non riesco a caricare il piano. Controlla la connessione e riapri la pagina.</p>';
+      return;
+    }
+    if (stato.pianoVisto && stato.pianoVisto !== piano.versione) toast(`Piano aggiornato: versione ${piano.versione}`);
+    stato.pianoVisto = piano.versione; salva();
+    render();
+  }
+  caricaPiano();
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
