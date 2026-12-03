@@ -17,7 +17,7 @@
   /* ---------- archiviazione ---------- */
   function nuovoStato() {
     return {
-      versione: 1, scelte: {}, sedute: [], checkin: {}, corpo: [],
+      versione: 1, scelte: {}, sedute: [], checkin: {}, corpo: [], importati: [],
       impostazioni: { massimale: null, settimanaManuale: null, schermoAcceso: true },
       pianoVisto: null
     };
@@ -30,6 +30,7 @@
         const out = Object.assign(base, s);
         out.impostazioni = Object.assign(nuovoStato().impostazioni, s.impostazioni || {});
         if (!Array.isArray(out.corpo)) out.corpo = [];
+        if (!Array.isArray(out.importati)) out.importati = [];
         return out;
       }
     } catch (e) { /* stato illeggibile: si riparte */ }
@@ -54,9 +55,9 @@
   function cloudAttivo() { const c = cloud(); return !!(c.repo && c.token); }
   function b64(str) { return btoa(unescape(encodeURIComponent(str))); }
   function daB64(str) { return decodeURIComponent(escape(atob(str.replace(/\n/g, '')))); }
-  async function gh(metodo, body) {
+  async function gh(metodo, body, file) {
     const c = cloud();
-    const r = await fetch(`https://api.github.com/repos/${c.repo}/contents/${FILE_CLOUD}`, {
+    const r = await fetch(`https://api.github.com/repos/${c.repo}/contents/${file || FILE_CLOUD}`, {
       method: metodo, cache: 'no-store',
       headers: { Authorization: `Bearer ${c.token}`, Accept: 'application/vnd.github+json' },
       body: body ? JSON.stringify(body) : undefined
@@ -70,11 +71,38 @@
     if (!cloudAttivo()) return;
     clearTimeout(cloudT); cloudT = setTimeout(inviaCloud, 8000);
   }
+  // Sedute aggiunte da fuori (es. una seduta segnata a mano in chat): stanno in un file a parte
+  // che l'app non sovrascrive mai. Ognuna entra una volta sola, anche se poi la cancelli.
+  const FILE_AGGIUNTE = 'dati/aggiunte.json';
+  async function importaAggiunte() {
+    if (!cloudAttivo()) return 0;
+    let nuove = 0;
+    try {
+      const f = await gh('GET', null, FILE_AGGIUNTE);
+      if (!f) return 0;
+      const ag = JSON.parse(daB64(f.content));
+      for (const r of (ag && ag.sedute) || []) {
+        if (!r || !r.id || !Array.isArray(r.serie) || stato.importati.includes(r.id)) continue;
+        stato.importati.push(r.id);
+        if (stato.sedute.some(x => x.id === r.id)) continue;
+        stato.sedute.push(r); nuove++;
+      }
+      for (const [id, v] of Object.entries((ag && ag.scelte) || {})) {
+        const k = `scelta:${id}:${v && v.nome}`;
+        if (!v || !v.nome || stato.importati.includes(k)) continue;
+        stato.importati.push(k);
+        if (!stato.scelte[id] || !stato.scelte[id].nome) { stato.scelte[id] = Object.assign({}, stato.scelte[id], { nome: v.nome }); nuove++; }
+      }
+      if (stato.importati.length) try { localStorage.setItem(KEY, JSON.stringify(stato)); } catch (e) { /* niente */ }
+    } catch (e) { /* senza rete si riprova la prossima volta */ }
+    return nuove;
+  }
   async function inviaCloud(forza) {
     if (!cloudAttivo() || cloudInCorso) return false;
     cloudInCorso = true; clearTimeout(cloudT);
     const c = cloud();
     try {
+      if (await importaAggiunte()) dopoImport();
       const attuale = await gh('GET');
       const testo = JSON.stringify(stato, null, 1);
       if (attuale && !forza && daB64(attuale.content) === testo) { c.ultimo = Date.now(); c.errore = null; setCloud(c); return true; }
@@ -83,6 +111,11 @@
     } catch (e) {
       c.errore = String(e.message || e); setCloud(c); return false;
     } finally { cloudInCorso = false; }
+  }
+  function dopoImport() {
+    toast('Storia aggiornata dal cloud');
+    const v = rotta().vista;
+    if (v !== 'seduta' || !document.activeElement || document.activeElement.tagName !== 'INPUT') render();
   }
   async function scaricaCloud() {
     const attuale = await gh('GET');
@@ -259,6 +292,22 @@
   /* ---------- sovraccarico progressivo ---------- */
   // Metodo JP: top set + back-off a cedimento. Il peso resta finché il top set non chiude il range,
   // poi sale del 5% circa; back-off −10% sui multiarticolari, −5% sugli isolamenti.
+  function arrotondaGiu(x) { const st = passo(x); return Math.floor(x / st + 1e-6) * st; }
+  // Panca senza storia su questa variante: si parte dall'RM stimato delle altre sedute di panca
+  // (o dal massimale impostato), corretto per la variante (es. fermo lungo un po' più basso).
+  function riferimentoPanca(escludiId) {
+    const recs = stato.sedute.filter(r => r.id !== escludiId && r.serie.some(x => x.slot === 'g1-panca' || x.slot === 'g4-panca'))
+      .filter(r => { const w = settimanaById(r.settimana); return !w || w.tipo !== 'Scarico'; }).sort(ordinaRec);
+    const ult = recs[recs.length - 1];
+    if (ult) {
+      const serie = ult.serie.filter(x => x.slot === 'g1-panca' || x.slot === 'g4-panca');
+      const v = migliore(serie, margineDi(ult));
+      const t = serie.reduce((m, x) => (!m || stima(x, margineDi(ult)) > stima(m, margineDi(ult)) ? x : m), null);
+      if (v) return { e1: v, fonte: `${fmtNum(t.kg)} × ${t.reps} del ${fmtData(ult.data)}` };
+    }
+    const m = massimale();
+    return m ? { e1: m, fonte: 'il massimale impostato' } : null;
+  }
   function aumenta(kg) { const x = kg * 1.05; let r = arrotonda(x, passo(x)); if (r <= kg) r = kg + passo(kg); return r; }
   function riduci(kg, f) { const x = kg * (1 - f); return arrotonda(x, passo(x)); }
   function prescrizioneJP(sed, slot, w, rec) {
@@ -276,13 +325,20 @@
     const bPrec = ultima ? ultima.serie.find(x => x.n === 2) : null;
     const margine = r => (r.max >= 15 ? 4 : 2);
     let kg = null; let kgB = null; let rT = null; let rB = null; let testo;
-    if (!tPrec) {
+    const rif = !tPrec && slot.panca ? riferimentoPanca(rec && rec.id) : null;
+    if (rif) {
+      const f = slot.fattore || 1;
+      rT = top.min + 1;
+      kg = arrotondaGiu(rif.e1 * f / (1 + rT / 30));
+      kgB = riduci(kg, calo); rB = back.min;
+      testo = `Prima volta su questa variante: peso calcolato dal tuo RM stimato (<b>≈ ${fmtNum(Math.round(rif.e1))} kg</b>, da ${esc(rif.fonte)})${f < 1 ? `, ${Math.round((1 - f) * 100)}% in meno per il fermo lungo` : ''}.<br>Top set: <b>${fmtNum(kg)} kg</b>, ${cedimento ? 'a cedimento, ' : ''}obiettivo <b>${rT}${cedimento ? '+' : ''}</b> (range ${esc(slot.top)}).<br>Back-off: <b>${n - 1} × ${fmtNum(kgB)} kg</b>, ${cedimento ? 'a cedimento, ' : ''}range ${esc(slot.back || slot.top)}.`;
+    } else if (!tPrec) {
       testo = `Prima volta: dopo il riscaldamento, top set ${cedimento ? 'a cedimento ' : ''}tra <b>${top.min} e ${top.max}</b> ripetizioni. Poi back-off con circa il ${Math.round(calo * 100)}% in meno, tra ${back.min} e ${back.max}.`;
     } else {
       kg = tPrec.kg; let motivo;
       if (scarico) { rT = Math.max(1, Math.min(tPrec.reps, top.max) - margine(top)); motivo = 'Scarico: stessi pesi, fermati prima del cedimento.'; }
       else if (tPrec.reps >= top.max) { kg = aumenta(kg); rT = top.min; motivo = `La volta scorsa hai chiuso il range (${tPrec.reps} ripetizioni): <b>peso su</b>. Se la macchina non ha quel peso, usa il più vicino sopra.`; }
-      else if (tPrec.reps < top.min) { kg = riduci(kg, 0.05); rT = top.min; motivo = `La volta scorsa eri sotto il range (${tPrec.reps}): scendi un po' per restarci.`; }
+      else if (tPrec.reps < top.min) { kg = Math.min(riduci(kg, 0.05), arrotondaGiu(stima(tPrec, 0) / (1 + (top.min + 1) / 30))); rT = top.min; motivo = `La volta scorsa eri sotto il range (${tPrec.reps}): scendi un po' per restarci.`; }
       else { rT = tPrec.reps + 1; motivo = `Stesso peso: <b>batti ${tPrec.reps} ripetizioni</b>.`; }
       kgB = riduci(kg, calo);
       if (scarico) rB = bPrec ? Math.max(1, Math.min(bPrec.reps, back.max) - margine(back)) : Math.max(1, back.min - margine(back));
@@ -1220,6 +1276,7 @@
     if (stato.pianoVisto && stato.pianoVisto !== piano.versione) toast(`Piano aggiornato: versione ${piano.versione}`);
     stato.pianoVisto = piano.versione; salva();
     render();
+    if (cloudAttivo()) importaAggiunte().then(nuove => { if (nuove) { salva(); dopoImport(); } });
   }
   caricaPiano();
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {

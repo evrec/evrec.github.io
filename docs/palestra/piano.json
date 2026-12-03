@@ -1,5 +1,5 @@
 {
- "versione": "2026-12-03-jp",
+ "versione": "2026-12-03-jp2",
  "titolo": "Mesociclo 1 · Metodo JP, spalle e braccia",
  "muscoli": [
   {
@@ -437,7 +437,8 @@
      "muscolo": "Petto",
      "esercizio": "Panca piana con fermo lungo",
      "panca": true,
-     "nota": "Fermo di 2 secondi sul petto: variante diversa dal lunedì, stessa progressione."
+     "nota": "Fermo di 2 secondi sul petto: variante diversa dal lunedì, stessa progressione.",
+     "fattore": 0.97
     },
     {
      "id": "g4-lat",
