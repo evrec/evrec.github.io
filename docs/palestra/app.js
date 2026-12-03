@@ -250,7 +250,14 @@
       rm = rmRiferimento(slot.id, nome, rec && rec.id);
       if (rm == null) {
         righe = Array.from({ length: n }, (_, i) => ({ n: i + 1, kg: ultima && ultima.serie[i] ? ultima.serie[i].kg : null, reps: null }));
-        testo = `Prima volta: usa le prime serie per trovare il carico, poi fai l'ultima al massimo delle ripetizioni pulite, restando intorno a ${range.min}–${range.max}. Da lì calcolo il tuo RM.`;
+        if (slot.topset && amrap) {
+          righe[0].max = true; righe[0].lbl = 'Top set'; if (righe[1]) righe[1].lbl = 'Back-off';
+          testo = `Prima volta: dopo il riscaldamento fai il top set al massimo delle ripetizioni pulite, restando intorno a ${range.min}–${range.max}. Poi le back-off con circa il 15% in meno. Dal top set calcolo il tuo RM.`;
+        } else if (!amrap) {
+          testo = `Prima volta: trova un peso con cui arrivi a ${range.min}–${range.max} ripetizioni, fermandoti quando la tecnica peggiora. Da lì calcolo i carichi.`;
+        } else {
+          testo = `Prima volta: usa le prime serie per trovare il carico, poi fai l'ultima al massimo delle ripetizioni pulite, restando intorno a ${range.min}–${range.max}. Da lì calcolo il tuo RM.`;
+        }
       } else {
         const m = scarico ? Math.max(w.margine, 4) : w.margine;
         const kg = caricoPer(rm, reps, m);
@@ -273,7 +280,7 @@
         if (scarico) testo += '<br>Scarico: nessuna serie al massimo.';
         testo += '<br><span class="mute">Se quel peso non c\'è, usa il più vicino.</span>';
       }
-      if (w.tipo === 'Overreaching' && !scarico) testo += '<br>Ultima serie a cedimento, anche con drop set o myo-reps.';
+
     }
     if (amrap && righe.length && !righe.some(r => r.max)) righe[righe.length - 1].max = true;
     return { righe, testo, ultima, rm, n };
@@ -447,7 +454,8 @@
     const info = settimanaCorrente(); const { w, manuale, fuori } = info;
     setTop('Palestra', { chip: chipSettimana(info) });
     const g = new Date().getDay();
-    const sedOggi = piano.sedute.find(s => s.giorno === g);
+    const giorni = s => [].concat(s.giorno);
+    const sedOggi = piano.sedute.find(s => giorni(s).includes(g) && !(giorni(s).length > 1 && g === 0 && serieFatte(s.id, settimanaCorrente().w.id)));
     let h = `<div class="card hero">
       <h3>${esc(w.nome)} · ${esc(w.tipo)}</h3>
       <p class="mute small">${fmtData(w.dal)} – ${fmtData(w.al)}${manuale ? ' · impostata a mano' : ''}</p>
@@ -477,7 +485,7 @@
         <a class="btn primary" href="#/seduta/${sedOggi.id}">${iniziata ? 'Continua la seduta' : 'Inizia la seduta'}</a></div>
       </div>`;
     } else {
-      const prossima = piano.sedute.find(s => s.giorno > g && !serieFatte(s.id, w.id)) || piano.sedute.find(s => !serieFatte(s.id, w.id));
+      const prossima = piano.sedute.find(s => Math.max(...giorni(s).map(x => x || 7)) > (g || 7) && !serieFatte(s.id, w.id)) || piano.sedute.find(s => !serieFatte(s.id, w.id));
       h += `<h2>Oggi</h2><div class="card"><h3>Riposo</h3>
         ${prossima ? `<p class="mute small">Prossima: ${esc(prossima.nome)} · ${esc(prossima.titolo)}</p>
         <a class="btn block" style="margin-top:12px" href="#/anteprima/${prossima.id}">Anteprima di ${esc(prossima.nome)}</a>` : '<p class="mute small">Settimana completata.</p>'}

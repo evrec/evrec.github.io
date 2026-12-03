@@ -1,5 +1,5 @@
 {
- "versione": "2026-12-01d",
+ "versione": "2026-12-03",
  "titolo": "Mesociclo 1 · Spalle e braccia",
  "muscoli": [
   {
@@ -91,7 +91,7 @@
    "dal": "2026-12-28",
    "al": "2027-01-03",
    "colonna": "S4",
-   "nota": "Volume massimo e carichi vicini al tuo RM. Ultima serie degli isolamenti a cedimento, anche con drop set o myo-reps. Panca esclusa.",
+   "nota": "Volume massimo e carichi vicini al tuo RM. Il top set va al massimo, senza drop set o altre tecniche. Panca esclusa.",
    "margine": 1
   },
   {
@@ -256,7 +256,8 @@
      },
      "recupero": 60,
      "muscolo": "Laterali",
-     "nota": "Il carico deve pesare di più quando il braccio arriva all'altezza della spalla."
+     "nota": "Il carico deve pesare di più quando il braccio arriva all'altezza della spalla.",
+     "topset": true
     },
     {
      "id": "g1-bic",
@@ -271,7 +272,8 @@
      },
      "recupero": 90,
      "muscolo": "Bicipiti",
-     "nota": "Il curl più pesante della settimana: qui spingi sul carico."
+     "nota": "Il curl più pesante della settimana: qui spingi sul carico.",
+     "topset": true
     },
     {
      "id": "g1-pettoalto",
@@ -286,7 +288,8 @@
      },
      "recupero": 120,
      "muscolo": "Petto alto",
-     "nota": "Prima dei tricipiti, così la spinta non è limitata dalle braccia stanche."
+     "nota": "Prima dei tricipiti, così la spinta non è limitata dalle braccia stanche.",
+     "topset": true
     },
     {
      "id": "g1-tric",
@@ -301,7 +304,8 @@
      },
      "recupero": 75,
      "muscolo": "Tricipiti",
-     "nota": "Dopo le spinte il tricipite è già stanco: ripetizioni più alte. Il tricipite pesante è il mercoledì."
+     "nota": "Dopo le spinte il tricipite è già stanco: ripetizioni più alte. Il tricipite pesante è il mercoledì.",
+     "topset": true
     }
    ]
   },
@@ -324,7 +328,8 @@
      },
      "recupero": 60,
      "muscolo": "Laterali",
-     "nota": "Il carico deve pesare già alla partenza, col braccio lungo il fianco."
+     "nota": "Il carico deve pesare già alla partenza, col braccio lungo il fianco.",
+     "topset": true
     },
     {
      "id": "g2-post",
@@ -339,7 +344,8 @@
      },
      "recupero": 60,
      "muscolo": "Posteriori",
-     "nota": "Range 8–12 perché la macchina parte da 10 kg: restando sullo stesso attrezzo i progressi si confrontano bene."
+     "nota": "Range 8–12 perché la macchina parte da 10 kg: restando sullo stesso attrezzo i progressi si confrontano bene.",
+     "topset": true
     },
     {
      "id": "g2-row",
@@ -370,7 +376,8 @@
      },
      "recupero": 60,
      "muscolo": "Schiena alta",
-     "nota": "Se le scrollate danno fastidio alla schiena bassa, torna a un esercizio di retrazione delle scapole col petto appoggiato."
+     "nota": "Se le scrollate danno fastidio alla schiena bassa, torna a un esercizio di retrazione delle scapole col petto appoggiato.",
+     "topset": true
     },
     {
      "id": "g2-lat-dorsali",
@@ -385,146 +392,15 @@
      },
      "recupero": 120,
      "muscolo": "Dorsali",
-     "nota": "Gomiti che scendono verso i fianchi."
-    }
-   ]
-  },
-  {
-   "id": "G3",
-   "giorno": 3,
-   "nome": "Mercoledì",
-   "titolo": "Braccia, laterali, gambe (mantenimento)",
-   "esercizi": [
-    {
-     "id": "g3-tric-pesante",
-     "target": "Tricipite capi laterale e mediale · braccio lungo il fianco, pesante",
-     "reps": "6–10",
-     "serie": {
-      "S1": 3,
-      "S2": 4,
-      "S3": 4,
-      "S4": 5,
-      "Scar": 2
-     },
-     "recupero": 60,
-     "muscolo": "Tricipiti",
-     "superserie": "A",
-     "nota": "Il tricipite più pesante della settimana, a muscolo fresco: qui spingi sul carico."
-    },
-    {
-     "id": "g3-bic-breve",
-     "target": "Bicipite capo breve · in accorciamento, gomito davanti al corpo",
-     "reps": "8–12",
-     "serie": {
-      "S1": 2,
-      "S2": 2,
-      "S3": 3,
-      "S4": 3,
-      "Scar": 1
-     },
-     "recupero": 90,
-     "muscolo": "Bicipiti",
-     "superserie": "A",
-     "nota": "La parte alta del movimento deve essere la più dura."
-    },
-    {
-     "id": "g3-tric-lungo",
-     "target": "Tricipite capo lungo · in allungamento, variante diversa dal lunedì",
-     "reps": "10–15",
-     "serie": {
-      "S1": 2,
-      "S2": 3,
-      "S3": 3,
-      "S4": 4,
-      "Scar": 1
-     },
-     "recupero": 60,
-     "muscolo": "Tricipiti",
-     "superserie": "B"
-    },
-    {
-     "id": "g3-brachiale",
-     "target": "Brachiale e brachioradiale · presa neutra o prona",
-     "reps": "10–15",
-     "serie": {
-      "S1": 2,
-      "S2": 3,
-      "S3": 3,
-      "S4": 4,
-      "Scar": 1
-     },
-     "recupero": 90,
-     "muscolo": "Bicipiti",
-     "superserie": "B",
-     "nota": "Danno spessore al braccio visto di lato."
-    },
-    {
-     "id": "g3-lat-pump",
-     "target": "Deltoide laterale · pump, serie lunghe e recuperi brevi",
-     "reps": "15–25",
-     "serie": {
-      "S1": 3,
-      "S2": 4,
-      "S3": 4,
-      "S4": 5,
-      "Scar": 1
-     },
-     "recupero": 40,
-     "muscolo": "Laterali",
-     "nota": "L'attrezzo con cui senti bruciare di più il laterale."
-    },
-    {
-     "id": "g3-quad-ext",
-     "target": "Quadricipiti · estensione del ginocchio",
-     "reps": "12–15",
-     "serie": {
-      "S1": 3,
-      "S2": 3,
-      "S3": 3,
-      "S4": 3,
-      "Scar": 2
-     },
-     "recupero": 90,
-     "muscolo": "Quadricipiti",
-     "nota": "Puoi arrivare vicino al cedimento."
-    },
-    {
-     "id": "g3-quad-spinta",
-     "target": "Quadricipiti · spinta a gambe, carico basso e ripetizioni alte",
-     "reps": "15–25",
-     "serie": {
-      "S1": 2,
-      "S2": 2,
-      "S3": 2,
-      "S4": 2,
-      "Scar": 1
-     },
-     "recupero": 120,
-     "muscolo": "Quadricipiti",
-     "nota": "Solo ripetizioni alte e niente serie al massimo: fermati quando la tecnica peggiora. Al primo fastidio alla schiena, sostituisci con serie di estensione del ginocchio.",
-     "amrap": false
-    },
-    {
-     "id": "g3-femorali",
-     "target": "Femorali · flessione del ginocchio",
-     "reps": "10–15",
-     "serie": {
-      "S1": 3,
-      "S2": 3,
-      "S3": 3,
-      "S4": 3,
-      "Scar": 2
-     },
-     "recupero": 90,
-     "muscolo": "Femorali",
-     "nota": "Niente spinta d'anca: solo flessione del ginocchio."
+     "nota": "Gomiti che scendono verso i fianchi.",
+     "topset": true
     }
    ]
   },
   {
    "id": "G4",
-   "giorno": 5,
-   "nome": "Venerdì",
+   "giorno": 4,
+   "nome": "Giovedì",
    "titolo": "Panca volume, laterali, petto alto, tricipiti",
    "esercizi": [
     {
@@ -557,7 +433,8 @@
      },
      "recupero": 60,
      "muscolo": "Laterali",
-     "nota": "Può essere lo stesso esercizio del lunedì."
+     "nota": "Può essere lo stesso esercizio del lunedì.",
+     "topset": true
     },
     {
      "id": "g4-pettoalto",
@@ -572,7 +449,8 @@
      },
      "recupero": 120,
      "muscolo": "Petto alto",
-     "nota": "Range più alto che il lunedì."
+     "nota": "Range più alto che il lunedì.",
+     "topset": true
     },
     {
      "id": "g4-pettoalto-croci",
@@ -587,7 +465,8 @@
      },
      "recupero": 60,
      "muscolo": "Petto alto",
-     "nota": "Le mani salgono verso l'altezza degli occhi."
+     "nota": "Le mani salgono verso l'altezza degli occhi.",
+     "topset": true
     },
     {
      "id": "g4-tric",
@@ -602,14 +481,153 @@
      },
      "recupero": 60,
      "muscolo": "Tricipiti",
-     "nota": "Lavoro di finitura: il tricipite è già stanco dalle spinte."
+     "nota": "Lavoro di finitura: il tricipite è già stanco dalle spinte.",
+     "topset": true
+    }
+   ]
+  },
+  {
+   "id": "G3",
+   "giorno": 5,
+   "nome": "Venerdì",
+   "titolo": "Braccia, laterali, gambe (mantenimento)",
+   "esercizi": [
+    {
+     "id": "g3-tric-pesante",
+     "target": "Tricipite capi laterale e mediale · braccio lungo il fianco, pesante",
+     "reps": "6–10",
+     "serie": {
+      "S1": 3,
+      "S2": 4,
+      "S3": 4,
+      "S4": 5,
+      "Scar": 2
+     },
+     "recupero": 60,
+     "muscolo": "Tricipiti",
+     "nota": "Il tricipite più pesante della settimana, a muscolo fresco: qui spingi sul carico.",
+     "topset": true
+    },
+    {
+     "id": "g3-bic-breve",
+     "target": "Bicipite capo breve · in accorciamento, gomito davanti al corpo",
+     "reps": "8–12",
+     "serie": {
+      "S1": 2,
+      "S2": 2,
+      "S3": 3,
+      "S4": 3,
+      "Scar": 1
+     },
+     "recupero": 90,
+     "muscolo": "Bicipiti",
+     "nota": "La parte alta del movimento deve essere la più dura.",
+     "topset": true
+    },
+    {
+     "id": "g3-tric-lungo",
+     "target": "Tricipite capo lungo · in allungamento, variante diversa dal lunedì",
+     "reps": "10–15",
+     "serie": {
+      "S1": 2,
+      "S2": 3,
+      "S3": 3,
+      "S4": 4,
+      "Scar": 1
+     },
+     "recupero": 60,
+     "muscolo": "Tricipiti",
+     "topset": true
+    },
+    {
+     "id": "g3-brachiale",
+     "target": "Brachiale e brachioradiale · presa neutra o prona",
+     "reps": "10–15",
+     "serie": {
+      "S1": 2,
+      "S2": 3,
+      "S3": 3,
+      "S4": 4,
+      "Scar": 1
+     },
+     "recupero": 90,
+     "muscolo": "Bicipiti",
+     "nota": "Danno spessore al braccio visto di lato.",
+     "topset": true
+    },
+    {
+     "id": "g3-lat-pump",
+     "target": "Deltoide laterale · pump, serie lunghe e recuperi brevi",
+     "reps": "15–25",
+     "serie": {
+      "S1": 3,
+      "S2": 4,
+      "S3": 4,
+      "S4": 5,
+      "Scar": 1
+     },
+     "recupero": 40,
+     "muscolo": "Laterali",
+     "nota": "L'attrezzo con cui senti bruciare di più il laterale.",
+     "topset": true
+    },
+    {
+     "id": "g3-quad-ext",
+     "target": "Quadricipiti · estensione del ginocchio",
+     "reps": "12–15",
+     "serie": {
+      "S1": 3,
+      "S2": 3,
+      "S3": 3,
+      "S4": 3,
+      "Scar": 2
+     },
+     "recupero": 90,
+     "muscolo": "Quadricipiti",
+     "nota": "Puoi arrivare vicino al cedimento.",
+     "topset": true
+    },
+    {
+     "id": "g3-quad-spinta",
+     "target": "Quadricipiti · spinta a gambe (es. pendulum), 15–25 ripetizioni",
+     "reps": "15–25",
+     "serie": {
+      "S1": 2,
+      "S2": 2,
+      "S3": 2,
+      "S4": 2,
+      "Scar": 1
+     },
+     "recupero": 120,
+     "muscolo": "Quadricipiti",
+     "nota": "Niente serie al massimo: con 15–25 ripetizioni il peso è per forza leggero. Fermati quando la tecnica peggiora; al primo fastidio alla schiena, sostituisci con serie di estensione del ginocchio.",
+     "amrap": false
+    },
+    {
+     "id": "g3-femorali",
+     "target": "Femorali · flessione del ginocchio",
+     "reps": "10–15",
+     "serie": {
+      "S1": 3,
+      "S2": 3,
+      "S3": 3,
+      "S4": 3,
+      "Scar": 2
+     },
+     "recupero": 90,
+     "muscolo": "Femorali",
+     "nota": "Niente spinta d'anca: solo flessione del ginocchio.",
+     "topset": true
     }
    ]
   },
   {
    "id": "G5",
-   "giorno": 6,
-   "nome": "Sabato",
+   "giorno": [
+    6,
+    0
+   ],
+   "nome": "Sabato o domenica",
    "titolo": "Laterali, posteriori, schiena alta, bicipiti",
    "esercizi": [
     {
@@ -625,7 +643,8 @@
      },
      "recupero": 60,
      "muscolo": "Laterali",
-     "nota": "In S3 e S4 l'ultima serie in myo-reps (mini-serie da 5 con 15–20 s di pausa)."
+     "nota": "In S3 e S4 l'ultima serie in myo-reps (mini-serie da 5 con 15–20 s di pausa).",
+     "topset": true
     },
     {
      "id": "g5-post",
@@ -639,7 +658,8 @@
       "Scar": 1
      },
      "recupero": 60,
-     "muscolo": "Posteriori"
+     "muscolo": "Posteriori",
+     "topset": true
     },
     {
      "id": "g5-post-mono",
@@ -654,7 +674,8 @@
      },
      "recupero": 45,
      "muscolo": "Posteriori",
-     "nota": "Cerca l'allungamento all'inizio del movimento."
+     "nota": "Cerca l'allungamento all'inizio del movimento.",
+     "topset": true
     },
     {
      "id": "g5-row",
@@ -685,7 +706,8 @@
      },
      "recupero": 75,
      "muscolo": "Bicipiti",
-     "nota": "Dopo la schiena, così i bicipiti stanchi non tolgono carico ai rematori. Conta la tensione in allungamento più del carico."
+     "nota": "Dopo la schiena, così i bicipiti stanchi non tolgono carico ai rematori. Conta la tensione in allungamento più del carico.",
+     "topset": true
     }
    ]
   }
