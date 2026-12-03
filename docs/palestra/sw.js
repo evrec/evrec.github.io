@@ -1,7 +1,7 @@
 /* Service worker del tracker: in palestra la rete va e viene.
    Prova la rete per 3 secondi (così piano e app aggiornati arrivano subito),
    altrimenti usa la copia salvata. */
-const CACHE = 'palestra-2026-12-03c';
+const CACHE = 'palestra-2026-12-03-jp';
 const SHELL = ['./', 'index.html', 'app.js', 'piano.json', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', ev => {
