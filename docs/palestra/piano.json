@@ -1,6 +1,7 @@
 {
- "versione": "2026-12-03-jp2",
+ "versione": "2026-12-03-jp3",
  "titolo": "Mesociclo 1 · Metodo JP, spalle e braccia",
+ "calo": 0.2,
  "muscoli": [
   {
    "nome": "Laterali",
@@ -232,7 +233,6 @@
      "target": "Panca piana con fermo · forza",
      "top": "5–9",
      "back": "10–12",
-     "calo": 0.1,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -251,7 +251,6 @@
      "target": "Deltoide laterale · in allungamento (carico già col braccio lungo il fianco)",
      "top": "12–15",
      "back": "15–20",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -269,7 +268,6 @@
      "target": "Petto alto · spinta inclinata alla macchina",
      "top": "6–9",
      "back": "10–12",
-     "calo": 0.1,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -286,7 +284,6 @@
      "target": "Tricipite capo lungo · sopra la testa",
      "top": "8–12",
      "back": "12–15",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -312,7 +309,6 @@
      "target": "Deltoide posteriore · abduzione orizzontale alla macchina",
      "top": "8–12",
      "back": "12–15",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -323,14 +319,14 @@
      "recupero": 90,
      "muscolo": "Posteriori",
      "profilo": "post-abduzione",
-     "nota": "Range 8–12 perché il pacco parte da 10 kg."
+     "nota": "Range 8–12 perché il pacco parte da 10 kg.",
+     "minimo": 10
     },
     {
      "id": "g2-row",
      "target": "Schiena alta · rematore a gomiti larghi, petto appoggiato",
      "top": "5–9",
      "back": "10–12",
-     "calo": 0.1,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -347,7 +343,6 @@
      "target": "Dorsali · trazione verticale",
      "top": "5–9",
      "back": "10–12",
-     "calo": 0.1,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -364,7 +359,6 @@
      "target": "Trapezi · scrollate",
      "top": "8–12",
      "back": "12–15",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -382,7 +376,6 @@
      "target": "Bicipite · curl pesante a presa supina",
      "top": "6–9",
      "back": "10–12",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -400,7 +393,6 @@
      "target": "Bicipite capo lungo · gomito dietro il busto",
      "top": "10–12",
      "back": "12–15",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -425,7 +417,6 @@
      "target": "Panca piana con fermo lungo (2 s)",
      "top": "6–9",
      "back": "10–12",
-     "calo": 0.1,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -445,7 +436,6 @@
      "target": "Deltoide laterale · tensione in alto, pesante",
      "top": "6–9",
      "back": "10–12",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -464,7 +454,6 @@
      "target": "Deltoide posteriore · al cavo, braccio che parte incrociato",
      "top": "15–20",
      "back": "15–20",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -478,10 +467,9 @@
     },
     {
      "id": "g4-pettoalto-croci",
-     "target": "Petto alto · croci dal basso verso l'alto",
-     "top": "12–15",
-     "back": "15–20",
-     "calo": 0.05,
+     "target": "Petto alto · spinta inclinata alla macchina",
+     "top": "6–9",
+     "back": "10–12",
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -489,17 +477,16 @@
       "S4": 3,
       "Scar": 2
      },
-     "recupero": 90,
+     "recupero": 150,
      "muscolo": "Petto alto",
-     "profilo": "petto-alto-croci",
-     "nota": "Cavi dal basso o pec deck con il sedile abbassato."
+     "profilo": "petto-alto-spinta",
+     "nota": "Stessa macchina della spinta inclinata del lunedì."
     },
     {
      "id": "g4-tric",
      "target": "Tricipite capi laterale e mediale · pushdown",
      "top": "10–12",
      "back": "15–20",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -524,7 +511,6 @@
      "target": "Bicipite capo breve · alla Scott o macchina",
      "top": "6–9",
      "back": "10–12",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -542,7 +528,6 @@
      "target": "Brachiale e brachioradiale · presa neutra",
      "top": "10–12",
      "back": "12–15",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -559,7 +544,6 @@
      "target": "Quadricipiti · leg extension",
      "top": "15–20",
      "back": "15–20",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -576,7 +560,6 @@
      "target": "Quadricipiti · pendulum, ripetizioni alte",
      "top": "15–20",
      "back": "20–25",
-     "calo": 0.1,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -595,7 +578,6 @@
      "target": "Femorali · leg curl",
      "top": "5–9",
      "back": "10–12",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -624,7 +606,6 @@
      "target": "Deltoide laterale · tensione in alto, ripetizioni medie",
      "top": "10–12",
      "back": "15–20",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -643,7 +624,6 @@
      "target": "Deltoide laterale · in allungamento, metabolico",
      "top": "15–20",
      "back": "15–20",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -661,7 +641,6 @@
      "target": "Deltoide posteriore · abduzione orizzontale alla macchina",
      "top": "8–12",
      "back": "12–15",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -671,14 +650,14 @@
      },
      "recupero": 90,
      "muscolo": "Posteriori",
-     "profilo": "post-abduzione"
+     "profilo": "post-abduzione",
+     "minimo": 10
     },
     {
      "id": "g5-tric",
      "target": "Tricipite · pesante (dip alla macchina o distensioni strette)",
      "top": "6–9",
      "back": "10–12",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -695,7 +674,6 @@
      "target": "Schiena alta · rematore a gomiti larghi, petto appoggiato",
      "top": "10–12",
      "back": "12–15",
-     "calo": 0.1,
      "serie": {
       "S1": 2,
       "S2": 2,
@@ -713,7 +691,6 @@
      "target": "Dorsali · pullover",
      "top": "10–12",
      "back": "12–15",
-     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
