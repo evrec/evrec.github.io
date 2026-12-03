@@ -170,7 +170,7 @@
     }
     return out;
   }
-  function numeroSerie(slot, sed, w) { return slot.panca ? righePanca(sed, w).length : (slot.serie[w.colonna] || 0); }
+  function numeroSerie(slot, sed, w) { return slot.top ? (slot.serie[w.colonna] || 2) : slot.panca ? righePanca(sed, w).length : (slot.serie[w.colonna] || 0); }
   function muscoli() {
     if (Array.isArray(piano.muscoli)) return piano.muscoli.map(m => m.nome);
     const out = [];
@@ -257,8 +257,49 @@
   }
 
   /* ---------- sovraccarico progressivo ---------- */
+  // Metodo JP: top set + back-off a cedimento. Il peso resta finché il top set non chiude il range,
+  // poi sale del 5% circa; back-off −10% sui multiarticolari, −5% sugli isolamenti.
+  function aumenta(kg) { const x = kg * 1.05; let r = arrotonda(x, passo(x)); if (r <= kg) r = kg + passo(kg); return r; }
+  function riduci(kg, f) { const x = kg * (1 - f); return arrotonda(x, passo(x)); }
+  function prescrizioneJP(sed, slot, w, rec) {
+    const nome = nomeEsercizio(slot);
+    const st = storico(slot.id, nome, rec && rec.id);
+    const ultima = st[st.length - 1];
+    const n = slot.serie[w.colonna] || 2;
+    const top = parseRange(slot.top); const back = parseRange(slot.back || slot.top);
+    const calo = slot.calo || 0.05;
+    const scarico = w.tipo === 'Scarico';
+    const cedimento = slot.cedimento !== false && !scarico;
+    // top set della volta scorsa: la prima serie a cedimento; nei dati vecchi, la serie più pesante
+    const piuPesante = serie => serie.reduce((m, x) => (!m || x.kg > m.kg || (x.kg === m.kg && x.reps > m.reps) ? x : m), null);
+    const tPrec = ultima ? (ultima.serie.find(x => x.n === 1 && x.max) || piuPesante(ultima.serie)) : null;
+    const bPrec = ultima ? ultima.serie.find(x => x.n === 2) : null;
+    const margine = r => (r.max >= 15 ? 4 : 2);
+    let kg = null; let kgB = null; let rT = null; let rB = null; let testo;
+    if (!tPrec) {
+      testo = `Prima volta: dopo il riscaldamento, top set ${cedimento ? 'a cedimento ' : ''}tra <b>${top.min} e ${top.max}</b> ripetizioni. Poi back-off con circa il ${Math.round(calo * 100)}% in meno, tra ${back.min} e ${back.max}.`;
+    } else {
+      kg = tPrec.kg; let motivo;
+      if (scarico) { rT = Math.max(1, Math.min(tPrec.reps, top.max) - margine(top)); motivo = 'Scarico: stessi pesi, fermati prima del cedimento.'; }
+      else if (tPrec.reps >= top.max) { kg = aumenta(kg); rT = top.min; motivo = `La volta scorsa hai chiuso il range (${tPrec.reps} ripetizioni): <b>peso su</b>. Se la macchina non ha quel peso, usa il più vicino sopra.`; }
+      else if (tPrec.reps < top.min) { kg = riduci(kg, 0.05); rT = top.min; motivo = `La volta scorsa eri sotto il range (${tPrec.reps}): scendi un po' per restarci.`; }
+      else { rT = tPrec.reps + 1; motivo = `Stesso peso: <b>batti ${tPrec.reps} ripetizioni</b>.`; }
+      kgB = riduci(kg, calo);
+      if (scarico) rB = bPrec ? Math.max(1, Math.min(bPrec.reps, back.max) - margine(back)) : Math.max(1, back.min - margine(back));
+      else rB = bPrec && Math.abs(bPrec.kg - kgB) < 0.01 ? Math.min(bPrec.reps + 1, back.max) : back.min;
+      testo = `${motivo}<br>Top set: <b>${fmtNum(kg)} kg</b>, ${cedimento ? 'a cedimento, ' : ''}obiettivo <b>${rT}${cedimento ? '+' : ''}</b> (range ${esc(slot.top)}).<br>Back-off: <b>${n - 1} × ${fmtNum(kgB)} kg</b>, ${cedimento ? 'a cedimento, ' : ''}range ${esc(slot.back || slot.top)}.`;
+    }
+    if (n > 2 && !scarico) testo += `<br><span class="mute">Overreaching: ${n - 2 === 1 ? 'una back-off in più' : `${n - 2} back-off in più`} rispetto alla base.</span>`;
+    if (!cedimento && !scarico) testo += '<br><span class="mute">Niente cedimento su questo esercizio.</span>';
+    const righe = Array.from({ length: n }, (_, i) => i === 0
+      ? { n: 1, kg, reps: rT, max: cedimento, lbl: 'Top set' }
+      : { n: i + 1, kg: kgB, reps: rB, max: cedimento, lbl: i === 1 ? 'Back-off' : (i === 2 ? 'Back-off in più' : '') });
+    return { righe, testo, ultima, rm: null, n };
+  }
+
   // Cosa fare oggi per un esercizio: righe delle serie (kg, reps, serie al massimo) e testo.
   function prescrizione(sed, slot, w, rec) {
+    if (slot.top) return prescrizioneJP(sed, slot, w, rec);
     const nome = nomeEsercizio(slot);
     const st = storico(slot.id, nome, rec && rec.id);
     const ultima = st[st.length - 1];
@@ -570,7 +611,7 @@
   function chipsEsercizio(slot, n, w) {
     return [
       `<span class="chip">${n} serie</span>`,
-      slot.panca ? '' : `<span class="chip">${esc(slot.reps)} reps</span>`,
+      slot.top ? `<span class="chip">${esc(slot.top)} · ${esc(slot.back || slot.top)}</span>` : slot.panca ? '' : `<span class="chip">${esc(slot.reps)} reps</span>`,
       `<span class="chip">recupero ${fmtSec(slot.recupero || 90)}</span>`,
       slot.superserie ? `<span class="chip gold">superserie ${esc(slot.superserie)}</span>` : ''
     ].join('');
@@ -628,10 +669,10 @@
         const p = ultima ? ultima.serie[i] : null;
         return `${r.lbl ? `<div class="lbl">${esc(r.lbl)}</div>` : ''}
         <div class="set ro${r.max ? ' max' : ''}">
-          <div class="n num">${r.max ? `${r.n}<small>MAX</small>` : r.n}</div>
+          <div class="n num">${r.max ? `${r.n}<small>CED</small>` : r.n}</div>
           <div class="prev num">${p ? `${fmtNum(p.kg)}×${p.reps}` : '–'}</div>
           <div class="cell num">${r.kg != null ? fmtNum(r.kg) : '–'}<span class="u">kg</span></div>
-          <div class="cell num">${r.max ? 'max' : (r.reps != null ? r.reps : '–')}<span class="u">reps</span></div>
+          <div class="cell num">${r.reps != null ? r.reps + (r.max ? '+' : '') : (r.max ? 'max' : '–')}<span class="u">reps</span></div>
         </div>`;
       }).join('')}</div>`;
   }
@@ -662,14 +703,14 @@
   function rigaSerie(slot, r, fatta, prec) {
     const key = `${slot.id}|${r.n}`; const b = bozze[key] || {};
     const kg = fatta ? fatta.kg : (b.kg != null ? b.kg : r.kg);
-    const reps = fatta ? fatta.reps : (b.reps != null ? b.reps : (slot.panca && r.reps != null && !r.max ? r.reps : ''));
+    const reps = fatta ? fatta.reps : (b.reps != null ? b.reps : (slot.panca && !slot.top && r.reps != null && !r.max ? r.reps : ''));
     const max = fatta ? !!fatta.max : !!r.max;
     return `${r.lbl ? `<div class="lbl">${esc(r.lbl)}</div>` : ''}
       <div class="set${fatta ? ' done' : ''}${max ? ' max' : ''}" data-slot="${slot.id}" data-n="${r.n}" data-max="${max ? 1 : 0}">
-        <div class="n num">${max ? `${r.n}<small>MAX</small>` : r.n}${fatta && fatta.pr ? '<small class="pr">PR</small>' : ''}</div>
+        <div class="n num">${max ? `${r.n}<small>CED</small>` : r.n}${fatta && fatta.pr ? '<small class="pr">PR</small>' : ''}</div>
         ${prec ? `<button type="button" class="prev num" data-action="copia-prec" data-kg="${prec.kg}" data-reps="${prec.reps}" aria-label="Usa i valori della volta scorsa">${fmtNum(prec.kg)}×${prec.reps}</button>` : '<div class="prev num">–</div>'}
         <div class="field"><input inputmode="decimal" data-f="kg" value="${typeof kg === 'string' ? esc(kg) : fmtInput(kg)}" placeholder="–" aria-label="Chili, serie ${r.n}"><span class="u">kg</span></div>
-        <div class="field"><input inputmode="numeric" enterkeyhint="done" data-f="reps" value="${esc(reps)}" placeholder="${max ? 'max' : (r.reps != null ? r.reps : '–')}" aria-label="Ripetizioni, serie ${r.n}${max ? ', al massimo' : ''}"><span class="u">reps</span></div>
+        <div class="field"><input inputmode="numeric" enterkeyhint="done" data-f="reps" value="${esc(reps)}" placeholder="${r.reps != null ? r.reps + (max ? '+' : '') : (max ? 'max' : '–')}" aria-label="Ripetizioni, serie ${r.n}${max ? ', al massimo' : ''}"><span class="u">reps</span></div>
         <button type="button" class="check" data-action="serie" aria-label="${fatta ? 'Aggiorna' : 'Conferma'} serie ${r.n}">${fatta ? '✓' : '○'}</button>
       </div>`;
   }

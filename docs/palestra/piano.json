@@ -1,6 +1,6 @@
 {
- "versione": "2026-12-03b",
- "titolo": "Mesociclo 1 · Spalle e braccia",
+ "versione": "2026-12-03-jp",
+ "titolo": "Mesociclo 1 · Metodo JP, spalle e braccia",
  "muscoli": [
   {
    "nome": "Laterali",
@@ -47,42 +47,42 @@
   {
    "id": "S0",
    "nome": "Settimana 0",
-   "tipo": "Ambientamento",
+   "tipo": "Prova",
    "dal": "2026-12-01",
    "al": "2026-12-06",
    "colonna": "S1",
-   "nota": "Settimana di test. Per ogni target prova 1–2 esercizi: qualche serie per trovare il carico, poi l'ultima al massimo delle ripetizioni pulite. Da lì il tracker calcola il tuo RM e i carichi delle settimane dopo.",
-   "margine": 3
+   "nota": "Settimana di prova: per ogni esercizio trova il peso con cui arrivi a cedimento nel range del top set. Riscaldamento, top set, back-off: segna tutto.",
+   "margine": 0
   },
   {
    "id": "S1",
    "nome": "S1",
-   "tipo": "Accumulo",
+   "tipo": "Base",
    "dal": "2026-12-07",
    "al": "2026-12-13",
    "colonna": "S1",
-   "nota": "Carichi calcolati dai tuoi RM, con circa 3 ripetizioni di margine. L'ultima serie di ogni esercizio va al massimo: è lì che batti il record.",
-   "margine": 3
+   "nota": "Metodo JP: 2 serie allenanti a cedimento, top set + back-off. Batti la volta scorsa di una ripetizione o di un po' di peso. Tempo 3010, 2 minuti di recupero, 60–90 s di stretching dopo ogni muscolo.",
+   "margine": 0
   },
   {
    "id": "S2",
    "nome": "S2",
-   "tipo": "Accumulo",
+   "tipo": "Base",
    "dal": "2026-12-14",
    "al": "2026-12-20",
    "colonna": "S2",
-   "nota": "Più serie su spalle e braccia, carichi un po' più vicini al tuo RM.",
-   "margine": 2
+   "nota": "Come la settimana 1: stesso peso finché il top set non chiude il range, poi +5%.",
+   "margine": 0
   },
   {
    "id": "S3",
    "nome": "S3",
-   "tipo": "Accumulo",
+   "tipo": "Overreaching",
    "dal": "2026-12-21",
    "al": "2026-12-27",
    "colonna": "S3",
-   "nota": "Settimana di Natale: se salti una seduta non recuperarla, vai avanti con la successiva.",
-   "margine": 1.5
+   "nota": "Overreaching 1: una back-off in più su laterali, posteriori, bicipiti e tricipiti. Settimana di Natale: se salti una seduta, vai avanti con la successiva.",
+   "margine": 0
   },
   {
    "id": "S4",
@@ -91,8 +91,8 @@
    "dal": "2026-12-28",
    "al": "2027-01-03",
    "colonna": "S4",
-   "nota": "Volume massimo e carichi vicini al tuo RM. Il top set va al massimo, senza drop set o altre tecniche. Panca esclusa.",
-   "margine": 1
+   "nota": "Overreaching 2: back-off in più anche su petto alto e schiena alta. È la settimana più dura, poi si scarica.",
+   "margine": 0
   },
   {
    "id": "SC",
@@ -101,8 +101,8 @@
    "dal": "2027-01-04",
    "al": "2027-01-10",
    "colonna": "Scar",
-   "nota": "Circa metà serie con carichi leggeri, nessuna serie al massimo: qui arriva la supercompensazione.",
-   "margine": 4
+   "nota": "Scarico JP: stessi esercizi e stessi pesi, ma ti fermi 2 ripetizioni prima del cedimento (3–4 sulle serie da 15–20). La settimana dopo: test della panca e nuovo blocco.",
+   "margine": 2
   }
  ],
  "panca": {
@@ -217,97 +217,87 @@
      }
     ]
    }
-  }
+  },
+  "nota": "La panca segue la progressione JP (top set + back-off). Dopo lo scarico: test di 3 ripetizioni o tentativo di PR."
  },
  "sedute": [
   {
    "id": "G1",
    "giorno": 1,
    "nome": "Lunedì",
-   "titolo": "Panca pesante, laterali, bicipiti, petto alto, tricipiti",
+   "titolo": "Panca pesante, laterali, petto alto, tricipiti",
    "esercizi": [
     {
      "id": "g1-panca",
-     "target": "Panca piana con fermo · seduta pesante",
-     "esercizio": "Panca piana con fermo",
-     "panca": true,
+     "target": "Panca piana con fermo · forza",
+     "top": "5–9",
+     "back": "10–12",
+     "calo": 0.1,
      "serie": {
-      "S1": 4,
-      "S2": 4,
-      "S3": 4,
-      "S4": 5,
-      "Scar": 3
+      "S1": 2,
+      "S2": 2,
+      "S3": 2,
+      "S4": 2,
+      "Scar": 2
      },
      "recupero": 180,
      "muscolo": "Petto",
-     "nota": "Sempre per prima: è l'obiettivo di forza e i carichi sono alti.",
-     "amrap": false
+     "esercizio": "Panca piana con fermo",
+     "panca": true,
+     "nota": "Prima di tutto, dopo una scala di riscaldamento lunga. Sempre con il fermo; usa le sicure."
     },
     {
      "id": "g1-lat",
-     "target": "Deltoide laterale · resistenza in allungamento, braccio vicino al corpo",
-     "reps": "10–15",
+     "target": "Deltoide laterale · in allungamento (carico già col braccio lungo il fianco)",
+     "top": "12–15",
+     "back": "15–20",
+     "calo": 0.05,
      "serie": {
-      "S1": 3,
-      "S2": 3,
-      "S3": 4,
-      "S4": 4,
-      "Scar": 2
-     },
-     "recupero": 60,
-     "muscolo": "Laterali",
-     "nota": "Il carico deve pesare già alla partenza, col braccio lungo il fianco: profilo diverso dalla multi flight.",
-     "topset": true,
-     "profilo": "lat-allungamento"
-    },
-    {
-     "id": "g1-bic",
-     "target": "Bicipite · curl pesante a presa supina",
-     "reps": "6–10",
-     "serie": {
-      "S1": 3,
-      "S2": 3,
-      "S3": 4,
-      "S4": 4,
-      "Scar": 2
-     },
-     "recupero": 90,
-     "muscolo": "Bicipiti",
-     "nota": "Il curl più pesante della settimana: qui spingi sul carico.",
-     "topset": true
-    },
-    {
-     "id": "g1-pettoalto",
-     "target": "Petto alto · spinta inclinata alla macchina",
-     "reps": "6–10",
-     "serie": {
-      "S1": 3,
-      "S2": 3,
+      "S1": 2,
+      "S2": 2,
       "S3": 3,
       "S4": 3,
       "Scar": 2
      },
-     "recupero": 120,
+     "recupero": 90,
+     "muscolo": "Laterali",
+     "profilo": "lat-allungamento",
+     "nota": "Es. alzata al cavo con il cavo che parte dietro la schiena."
+    },
+    {
+     "id": "g1-pettoalto",
+     "target": "Petto alto · spinta inclinata alla macchina",
+     "top": "6–9",
+     "back": "10–12",
+     "calo": 0.1,
+     "serie": {
+      "S1": 2,
+      "S2": 2,
+      "S3": 2,
+      "S4": 3,
+      "Scar": 2
+     },
+     "recupero": 150,
      "muscolo": "Petto alto",
-     "nota": "Prima dei tricipiti, così la spinta non è limitata dalle braccia stanche.",
-     "topset": true,
      "profilo": "petto-alto-spinta"
     },
     {
      "id": "g1-tric",
-     "target": "Tricipite capo lungo · in allungamento, braccio sopra la testa",
-     "reps": "10–15",
+     "target": "Tricipite capo lungo · sopra la testa",
+     "top": "8–12",
+     "back": "12–15",
+     "calo": 0.05,
      "serie": {
-      "S1": 3,
-      "S2": 3,
-      "S3": 4,
-      "S4": 4,
+      "S1": 2,
+      "S2": 2,
+      "S3": 3,
+      "S4": 3,
       "Scar": 2
      },
-     "recupero": 75,
+     "recupero": 90,
      "muscolo": "Tricipiti",
-     "nota": "Dopo le spinte il tricipite è già stanco: ripetizioni più alte. Il tricipite pesante è il mercoledì.",
-     "topset": true
+     "profilo": "tric-lungo",
+     "nota": "Dopo le spinte: il tricipite è già stanco, per questo range più alti."
     }
    ]
   },
@@ -315,91 +305,112 @@
    "id": "G2",
    "giorno": 2,
    "nome": "Martedì",
-   "titolo": "Laterali, posteriori, schiena alta, dorsali",
+   "titolo": "Posteriori, schiena alta, dorsali, bicipiti",
    "esercizi": [
     {
-     "id": "g2-lat",
-     "target": "Deltoide laterale · resistenza massima in alto (accorciamento)",
-     "reps": "12–15",
-     "serie": {
-      "S1": 3,
-      "S2": 3,
-      "S3": 3,
-      "S4": 4,
-      "Scar": 1
-     },
-     "recupero": 60,
-     "muscolo": "Laterali",
-     "nota": "Poca tensione in basso, tanta in alto: stesso esercizio in tutte le sedute con questo profilo.",
-     "topset": true,
-     "profilo": "lat-accorciamento",
-     "esercizio": "Standing multi flight"
-    },
-    {
      "id": "g2-post",
-     "target": "Deltoide posteriore · abduzione orizzontale, braccia quasi tese",
-     "reps": "8–12",
+     "target": "Deltoide posteriore · abduzione orizzontale alla macchina",
+     "top": "8–12",
+     "back": "12–15",
+     "calo": 0.05,
      "serie": {
-      "S1": 3,
-      "S2": 3,
-      "S3": 4,
-      "S4": 4,
+      "S1": 2,
+      "S2": 2,
+      "S3": 3,
+      "S4": 3,
       "Scar": 2
      },
-     "recupero": 60,
+     "recupero": 90,
      "muscolo": "Posteriori",
-     "nota": "Range 8–12 perché la macchina parte da 10 kg: restando sullo stesso attrezzo i progressi si confrontano bene.",
-     "topset": true,
-     "profilo": "post-abduzione"
+     "profilo": "post-abduzione",
+     "nota": "Range 8–12 perché il pacco parte da 10 kg."
     },
     {
      "id": "g2-row",
-     "target": "Schiena alta · trazione orizzontale a gomiti larghi, petto appoggiato",
-     "reps": "8–12",
+     "target": "Schiena alta · rematore a gomiti larghi, petto appoggiato",
+     "top": "5–9",
+     "back": "10–12",
+     "calo": 0.1,
      "serie": {
-      "S1": 3,
-      "S2": 3,
-      "S3": 4,
-      "S4": 4,
+      "S1": 2,
+      "S2": 2,
+      "S3": 2,
+      "S4": 3,
       "Scar": 2
      },
-     "recupero": 120,
+     "recupero": 150,
      "muscolo": "Schiena alta",
-     "nota": "Top set + back-off: la prima serie è quella al massimo, poi le altre con circa il 15% in meno. Gomiti a 60–90° dal busto, petto appoggiato.",
-     "topset": true,
      "profilo": "row-gomiti-larghi"
     },
     {
-     "id": "g2-trap",
-     "target": "Trapezi · alto e medio (scrollate o retrazione)",
-     "reps": "12–15",
+     "id": "g2-lat-dorsali",
+     "target": "Dorsali · trazione verticale",
+     "top": "5–9",
+     "back": "10–12",
+     "calo": 0.1,
      "serie": {
       "S1": 2,
-      "S2": 3,
-      "S3": 3,
-      "S4": 3,
-      "Scar": 1
+      "S2": 2,
+      "S3": 2,
+      "S4": 2,
+      "Scar": 2
      },
-     "recupero": 60,
-     "muscolo": "Schiena alta",
-     "nota": "Se le scrollate danno fastidio alla schiena bassa, torna a un esercizio di retrazione delle scapole col petto appoggiato.",
-     "topset": true
+     "recupero": 150,
+     "muscolo": "Dorsali",
+     "profilo": "dorsali-verticale"
     },
     {
-     "id": "g2-lat-dorsali",
-     "target": "Dorsali · trazione verticale (mantenimento)",
-     "reps": "8–12",
+     "id": "g2-trap",
+     "target": "Trapezi · scrollate",
+     "top": "8–12",
+     "back": "12–15",
+     "calo": 0.05,
      "serie": {
-      "S1": 3,
-      "S2": 3,
+      "S1": 2,
+      "S2": 2,
+      "S3": 2,
+      "S4": 2,
+      "Scar": 2
+     },
+     "recupero": 90,
+     "muscolo": "Schiena alta",
+     "profilo": "trapezi",
+     "nota": "Se senti la schiena bassa, passa a un esercizio col petto appoggiato."
+    },
+    {
+     "id": "g2-bic",
+     "target": "Bicipite · curl pesante a presa supina",
+     "top": "6–9",
+     "back": "10–12",
+     "calo": 0.05,
+     "serie": {
+      "S1": 2,
+      "S2": 2,
       "S3": 3,
       "S4": 3,
       "Scar": 2
      },
-     "recupero": 120,
-     "muscolo": "Dorsali",
-     "nota": "Gomiti che scendono verso i fianchi.",
-     "topset": true
+     "recupero": 90,
+     "muscolo": "Bicipiti",
+     "profilo": "bic-supina",
+     "nota": "Dopo la schiena, così i bicipiti stanchi non tolgono carico ai rematori."
+    },
+    {
+     "id": "g2-bic-lungo",
+     "target": "Bicipite capo lungo · gomito dietro il busto",
+     "top": "10–12",
+     "back": "12–15",
+     "calo": 0.05,
+     "serie": {
+      "S1": 2,
+      "S2": 2,
+      "S3": 3,
+      "S4": 3,
+      "Scar": 2
+     },
+     "recupero": 90,
+     "muscolo": "Bicipiti",
+     "profilo": "bic-lungo"
     }
    ]
   },
@@ -407,92 +418,97 @@
    "id": "G4",
    "giorno": 4,
    "nome": "Giovedì",
-   "titolo": "Panca volume, laterali, petto alto, tricipiti",
+   "titolo": "Panca con fermo lungo, laterali, posteriori, petto alto, tricipiti",
    "esercizi": [
     {
      "id": "g4-panca",
-     "target": "Panca piana con fermo · seduta volume, fermo lungo",
-     "esercizio": "Panca piana con fermo",
-     "panca": true,
-     "serie": {
-      "S1": 3,
-      "S2": 3,
-      "S3": 4,
-      "S4": 4,
-      "Scar": 2
-     },
-     "recupero": 180,
-     "muscolo": "Petto",
-     "nota": "Per prima, come il lunedì. Fermo di 2 secondi sul petto. Ultima serie: più ripetizioni pulite possibili, sempre col fermo; serve a stimare il massimale.",
-     "amrap": true
-    },
-    {
-     "id": "g4-lat",
-     "target": "Deltoide laterale · resistenza massima in alto (accorciamento)",
-     "reps": "10–15",
-     "serie": {
-      "S1": 3,
-      "S2": 3,
-      "S3": 4,
-      "S4": 4,
-      "Scar": 2
-     },
-     "recupero": 60,
-     "muscolo": "Laterali",
-     "nota": "Poca tensione in basso, tanta in alto: stesso esercizio in tutte le sedute con questo profilo.",
-     "topset": true,
-     "profilo": "lat-accorciamento",
-     "esercizio": "Standing multi flight"
-    },
-    {
-     "id": "g4-pettoalto",
-     "target": "Petto alto · spinta inclinata alla macchina",
-     "reps": "8–12",
-     "serie": {
-      "S1": 3,
-      "S2": 3,
-      "S3": 4,
-      "S4": 4,
-      "Scar": 2
-     },
-     "recupero": 120,
-     "muscolo": "Petto alto",
-     "nota": "Range più alto che il lunedì.",
-     "topset": true,
-     "profilo": "petto-alto-spinta"
-    },
-    {
-     "id": "g4-pettoalto-croci",
-     "target": "Petto alto · adduzione dal basso verso l'alto",
-     "reps": "12–15",
+     "target": "Panca piana con fermo lungo (2 s)",
+     "top": "6–9",
+     "back": "10–12",
+     "calo": 0.1,
      "serie": {
       "S1": 2,
       "S2": 2,
       "S3": 2,
       "S4": 2,
-      "Scar": 1
+      "Scar": 2
      },
-     "recupero": 60,
-     "muscolo": "Petto alto",
-     "nota": "Le mani salgono verso l'altezza degli occhi.",
-     "topset": true
+     "recupero": 180,
+     "muscolo": "Petto",
+     "esercizio": "Panca piana con fermo lungo",
+     "panca": true,
+     "nota": "Fermo di 2 secondi sul petto: variante diversa dal lunedì, stessa progressione."
     },
     {
-     "id": "g4-tric",
-     "target": "Tricipite capi laterale e mediale · ripetizioni alte, dopo le spinte",
-     "reps": "12–20",
+     "id": "g4-lat",
+     "target": "Deltoide laterale · tensione in alto, pesante",
+     "top": "6–9",
+     "back": "10–12",
+     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
       "S3": 3,
       "S4": 3,
-      "Scar": 1
+      "Scar": 2
      },
-     "recupero": 60,
+     "recupero": 90,
+     "muscolo": "Laterali",
+     "profilo": "lat-accorciamento",
+     "esercizio": "Standing multi flight",
+     "nota": "La seduta pesante dei laterali."
+    },
+    {
+     "id": "g4-post",
+     "target": "Deltoide posteriore · al cavo, braccio che parte incrociato",
+     "top": "15–20",
+     "back": "15–20",
+     "calo": 0.05,
+     "serie": {
+      "S1": 2,
+      "S2": 2,
+      "S3": 3,
+      "S4": 3,
+      "Scar": 2
+     },
+     "recupero": 75,
+     "muscolo": "Posteriori",
+     "profilo": "post-cavo"
+    },
+    {
+     "id": "g4-pettoalto-croci",
+     "target": "Petto alto · croci dal basso verso l'alto",
+     "top": "12–15",
+     "back": "15–20",
+     "calo": 0.05,
+     "serie": {
+      "S1": 2,
+      "S2": 2,
+      "S3": 2,
+      "S4": 3,
+      "Scar": 2
+     },
+     "recupero": 90,
+     "muscolo": "Petto alto",
+     "profilo": "petto-alto-croci",
+     "nota": "Cavi dal basso o pec deck con il sedile abbassato."
+    },
+    {
+     "id": "g4-tric",
+     "target": "Tricipite capi laterale e mediale · pushdown",
+     "top": "10–12",
+     "back": "15–20",
+     "calo": 0.05,
+     "serie": {
+      "S1": 2,
+      "S2": 2,
+      "S3": 3,
+      "S4": 3,
+      "Scar": 2
+     },
+     "recupero": 90,
      "muscolo": "Tricipiti",
-     "nota": "Lavoro di finitura: il tricipite è già stanco dalle spinte.",
-     "topset": true,
-     "profilo": "tric-lat-med"
+     "profilo": "tric-latmed"
     }
    ]
   },
@@ -500,136 +516,96 @@
    "id": "G3",
    "giorno": 5,
    "nome": "Venerdì",
-   "titolo": "Braccia, laterali, gambe (mantenimento)",
+   "titolo": "Bicipiti e gambe",
    "esercizi": [
     {
-     "id": "g3-tric-pesante",
-     "target": "Tricipite capi laterale e mediale · braccio lungo il fianco, pesante",
-     "reps": "6–10",
-     "serie": {
-      "S1": 3,
-      "S2": 4,
-      "S3": 4,
-      "S4": 5,
-      "Scar": 2
-     },
-     "recupero": 60,
-     "muscolo": "Tricipiti",
-     "nota": "Il tricipite più pesante della settimana, a muscolo fresco: qui spingi sul carico.",
-     "topset": true,
-     "profilo": "tric-lat-med"
-    },
-    {
      "id": "g3-bic-breve",
-     "target": "Bicipite capo breve · in accorciamento, gomito davanti al corpo",
-     "reps": "8–12",
+     "target": "Bicipite capo breve · alla Scott o macchina",
+     "top": "6–9",
+     "back": "10–12",
+     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
       "S3": 3,
       "S4": 3,
-      "Scar": 1
+      "Scar": 2
      },
      "recupero": 90,
      "muscolo": "Bicipiti",
-     "nota": "La parte alta del movimento deve essere la più dura.",
-     "topset": true
-    },
-    {
-     "id": "g3-tric-lungo",
-     "target": "Tricipite capo lungo · in allungamento, variante diversa dal lunedì",
-     "reps": "10–15",
-     "serie": {
-      "S1": 2,
-      "S2": 3,
-      "S3": 3,
-      "S4": 4,
-      "Scar": 1
-     },
-     "recupero": 60,
-     "muscolo": "Tricipiti",
-     "topset": true
+     "profilo": "bic-breve",
+     "nota": "Braccia per prime: con le gambe non interferiscono."
     },
     {
      "id": "g3-brachiale",
-     "target": "Brachiale e brachioradiale · presa neutra o prona",
-     "reps": "10–15",
+     "target": "Brachiale e brachioradiale · presa neutra",
+     "top": "10–12",
+     "back": "12–15",
+     "calo": 0.05,
      "serie": {
       "S1": 2,
-      "S2": 3,
-      "S3": 3,
-      "S4": 4,
-      "Scar": 1
-     },
-     "recupero": 90,
-     "muscolo": "Bicipiti",
-     "nota": "Danno spessore al braccio visto di lato.",
-     "topset": true
-    },
-    {
-     "id": "g3-lat-pump",
-     "target": "Deltoide laterale · pump, serie lunghe e recuperi brevi",
-     "reps": "15–25",
-     "serie": {
-      "S1": 3,
-      "S2": 4,
-      "S3": 4,
-      "S4": 5,
-      "Scar": 1
-     },
-     "recupero": 40,
-     "muscolo": "Laterali",
-     "nota": "L'attrezzo con cui senti bruciare di più il laterale.",
-     "topset": true,
-     "profilo": "lat-pump"
-    },
-    {
-     "id": "g3-quad-ext",
-     "target": "Quadricipiti · estensione del ginocchio",
-     "reps": "12–15",
-     "serie": {
-      "S1": 3,
-      "S2": 3,
+      "S2": 2,
       "S3": 3,
       "S4": 3,
       "Scar": 2
      },
      "recupero": 90,
-     "muscolo": "Quadricipiti",
-     "nota": "Puoi arrivare vicino al cedimento.",
-     "topset": true
+     "muscolo": "Bicipiti",
+     "profilo": "brachiale"
     },
     {
-     "id": "g3-quad-spinta",
-     "target": "Quadricipiti · spinta a gambe (es. pendulum), 15–25 ripetizioni",
-     "reps": "15–25",
+     "id": "g3-quad-ext",
+     "target": "Quadricipiti · leg extension",
+     "top": "15–20",
+     "back": "15–20",
+     "calo": 0.05,
      "serie": {
       "S1": 2,
       "S2": 2,
       "S3": 2,
       "S4": 2,
-      "Scar": 1
-     },
-     "recupero": 120,
-     "muscolo": "Quadricipiti",
-     "nota": "Niente serie al massimo: con 15–25 ripetizioni il peso è per forza leggero. Fermati quando la tecnica peggiora; al primo fastidio alla schiena, sostituisci con serie di estensione del ginocchio.",
-     "amrap": false
-    },
-    {
-     "id": "g3-femorali",
-     "target": "Femorali · flessione del ginocchio",
-     "reps": "10–15",
-     "serie": {
-      "S1": 3,
-      "S2": 3,
-      "S3": 3,
-      "S4": 3,
       "Scar": 2
      },
      "recupero": 90,
+     "muscolo": "Quadricipiti",
+     "profilo": "leg-ext"
+    },
+    {
+     "id": "g3-quad-spinta",
+     "target": "Quadricipiti · pendulum, ripetizioni alte",
+     "top": "15–20",
+     "back": "20–25",
+     "calo": 0.1,
+     "serie": {
+      "S1": 2,
+      "S2": 2,
+      "S3": 2,
+      "S4": 2,
+      "Scar": 2
+     },
+     "recupero": 120,
+     "muscolo": "Quadricipiti",
+     "profilo": "pendulum",
+     "cedimento": false,
+     "nota": "Niente cedimento: ti fermi quando la tecnica peggiora. Al primo fastidio alla schiena, più leg extension."
+    },
+    {
+     "id": "g3-femorali",
+     "target": "Femorali · leg curl",
+     "top": "5–9",
+     "back": "10–12",
+     "calo": 0.05,
+     "serie": {
+      "S1": 2,
+      "S2": 2,
+      "S3": 2,
+      "S4": 2,
+      "Scar": 2
+     },
+     "recupero": 120,
      "muscolo": "Femorali",
-     "nota": "Niente spinta d'anca: solo flessione del ginocchio.",
-     "topset": true
+     "profilo": "leg-curl",
+     "nota": "Solo flessione del ginocchio, niente spinta d'anca."
     }
    ]
   },
@@ -640,89 +616,113 @@
     0
    ],
    "nome": "Sabato o domenica",
-   "titolo": "Laterali, posteriori, schiena alta, bicipiti",
+   "titolo": "Laterali, posteriori, tricipiti, schiena",
    "esercizi": [
     {
      "id": "g5-lat",
-     "target": "Deltoide laterale · resistenza in allungamento, braccio vicino al corpo",
-     "reps": "12–15",
+     "target": "Deltoide laterale · tensione in alto, ripetizioni medie",
+     "top": "10–12",
+     "back": "15–20",
+     "calo": 0.05,
      "serie": {
-      "S1": 3,
-      "S2": 4,
-      "S3": 4,
-      "S4": 5,
-      "Scar": 1
+      "S1": 2,
+      "S2": 2,
+      "S3": 3,
+      "S4": 3,
+      "Scar": 2
+     },
+     "recupero": 90,
+     "muscolo": "Laterali",
+     "profilo": "lat-accorciamento",
+     "esercizio": "Standing multi flight",
+     "nota": "Stesso esercizio del giovedì, range più alto."
+    },
+    {
+     "id": "g5-lat-cavo",
+     "target": "Deltoide laterale · in allungamento, metabolico",
+     "top": "15–20",
+     "back": "15–20",
+     "calo": 0.05,
+     "serie": {
+      "S1": 2,
+      "S2": 2,
+      "S3": 3,
+      "S4": 3,
+      "Scar": 2
      },
      "recupero": 60,
      "muscolo": "Laterali",
-     "nota": "Il carico deve pesare già alla partenza, col braccio lungo il fianco: profilo diverso dalla multi flight.",
-     "topset": true,
-     "profilo": "lat-allungamento"
+     "profilo": "lat-allungamento",
+     "nota": "Ultima serie: dritto in stretching 60–90 s."
     },
     {
      "id": "g5-post",
-     "target": "Deltoide posteriore · abduzione orizzontale, braccia quasi tese",
-     "reps": "12–20",
+     "target": "Deltoide posteriore · abduzione orizzontale alla macchina",
+     "top": "8–12",
+     "back": "12–15",
+     "calo": 0.05,
      "serie": {
-      "S1": 3,
-      "S2": 3,
+      "S1": 2,
+      "S2": 2,
       "S3": 3,
-      "S4": 4,
-      "Scar": 1
+      "S4": 3,
+      "Scar": 2
      },
-     "recupero": 60,
+     "recupero": 90,
      "muscolo": "Posteriori",
-     "topset": true,
      "profilo": "post-abduzione"
     },
     {
-     "id": "g5-post-mono",
-     "target": "Deltoide posteriore · monolaterale, partenza col braccio incrociato davanti",
-     "reps": "12–20",
+     "id": "g5-tric",
+     "target": "Tricipite · pesante (dip alla macchina o distensioni strette)",
+     "top": "6–9",
+     "back": "10–12",
+     "calo": 0.05,
      "serie": {
       "S1": 2,
-      "S2": 3,
+      "S2": 2,
       "S3": 3,
-      "S4": 4,
-      "Scar": 1
+      "S4": 3,
+      "Scar": 2
      },
-     "recupero": 45,
-     "muscolo": "Posteriori",
-     "nota": "Cerca l'allungamento all'inizio del movimento.",
-     "topset": true
+     "recupero": 120,
+     "muscolo": "Tricipiti",
+     "profilo": "tric-pesante"
     },
     {
      "id": "g5-row",
-     "target": "Schiena alta · trazione orizzontale a gomiti larghi, petto appoggiato",
-     "reps": "10–12",
+     "target": "Schiena alta · rematore a gomiti larghi, petto appoggiato",
+     "top": "10–12",
+     "back": "12–15",
+     "calo": 0.1,
      "serie": {
-      "S1": 3,
-      "S2": 3,
-      "S3": 3,
-      "S4": 4,
+      "S1": 2,
+      "S2": 2,
+      "S3": 2,
+      "S4": 3,
       "Scar": 2
      },
      "recupero": 120,
      "muscolo": "Schiena alta",
-     "nota": "Top set + back-off. Stesso esercizio del martedì.",
-     "topset": true,
-     "profilo": "row-gomiti-larghi"
+     "profilo": "row-gomiti-larghi",
+     "nota": "Stesso esercizio del martedì, range più alto."
     },
     {
-     "id": "g5-bic-lungo",
-     "target": "Bicipite capo lungo · in allungamento, gomito dietro il busto",
-     "reps": "10–15",
+     "id": "g5-pullover",
+     "target": "Dorsali · pullover",
+     "top": "10–12",
+     "back": "12–15",
+     "calo": 0.05,
      "serie": {
-      "S1": 3,
-      "S2": 4,
-      "S3": 4,
-      "S4": 5,
+      "S1": 2,
+      "S2": 2,
+      "S3": 2,
+      "S4": 2,
       "Scar": 2
      },
-     "recupero": 75,
-     "muscolo": "Bicipiti",
-     "nota": "Dopo la schiena, così i bicipiti stanchi non tolgono carico ai rematori. Conta la tensione in allungamento più del carico.",
-     "topset": true
+     "recupero": 90,
+     "muscolo": "Dorsali",
+     "profilo": "pullover"
     }
    ]
   }
