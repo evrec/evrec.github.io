@@ -1,5 +1,5 @@
 {
- "versione": "2026-12-03",
+ "versione": "2026-12-03b",
  "titolo": "Mesociclo 1 · Spalle e braccia",
  "muscoli": [
   {
@@ -245,7 +245,7 @@
     },
     {
      "id": "g1-lat",
-     "target": "Deltoide laterale · resistenza massima in alto (accorciamento)",
+     "target": "Deltoide laterale · resistenza in allungamento, braccio vicino al corpo",
      "reps": "10–15",
      "serie": {
       "S1": 3,
@@ -256,8 +256,9 @@
      },
      "recupero": 60,
      "muscolo": "Laterali",
-     "nota": "Il carico deve pesare di più quando il braccio arriva all'altezza della spalla.",
-     "topset": true
+     "nota": "Il carico deve pesare già alla partenza, col braccio lungo il fianco: profilo diverso dalla multi flight.",
+     "topset": true,
+     "profilo": "lat-allungamento"
     },
     {
      "id": "g1-bic",
@@ -289,7 +290,8 @@
      "recupero": 120,
      "muscolo": "Petto alto",
      "nota": "Prima dei tricipiti, così la spinta non è limitata dalle braccia stanche.",
-     "topset": true
+     "topset": true,
+     "profilo": "petto-alto-spinta"
     },
     {
      "id": "g1-tric",
@@ -317,7 +319,7 @@
    "esercizi": [
     {
      "id": "g2-lat",
-     "target": "Deltoide laterale · resistenza in allungamento, braccio vicino al corpo",
+     "target": "Deltoide laterale · resistenza massima in alto (accorciamento)",
      "reps": "12–15",
      "serie": {
       "S1": 3,
@@ -328,8 +330,10 @@
      },
      "recupero": 60,
      "muscolo": "Laterali",
-     "nota": "Il carico deve pesare già alla partenza, col braccio lungo il fianco.",
-     "topset": true
+     "nota": "Poca tensione in basso, tanta in alto: stesso esercizio in tutte le sedute con questo profilo.",
+     "topset": true,
+     "profilo": "lat-accorciamento",
+     "esercizio": "Standing multi flight"
     },
     {
      "id": "g2-post",
@@ -345,7 +349,8 @@
      "recupero": 60,
      "muscolo": "Posteriori",
      "nota": "Range 8–12 perché la macchina parte da 10 kg: restando sullo stesso attrezzo i progressi si confrontano bene.",
-     "topset": true
+     "topset": true,
+     "profilo": "post-abduzione"
     },
     {
      "id": "g2-row",
@@ -361,7 +366,8 @@
      "recupero": 120,
      "muscolo": "Schiena alta",
      "nota": "Top set + back-off: la prima serie è quella al massimo, poi le altre con circa il 15% in meno. Gomiti a 60–90° dal busto, petto appoggiato.",
-     "topset": true
+     "topset": true,
+     "profilo": "row-gomiti-larghi"
     },
     {
      "id": "g2-trap",
@@ -433,8 +439,10 @@
      },
      "recupero": 60,
      "muscolo": "Laterali",
-     "nota": "Può essere lo stesso esercizio del lunedì.",
-     "topset": true
+     "nota": "Poca tensione in basso, tanta in alto: stesso esercizio in tutte le sedute con questo profilo.",
+     "topset": true,
+     "profilo": "lat-accorciamento",
+     "esercizio": "Standing multi flight"
     },
     {
      "id": "g4-pettoalto",
@@ -450,7 +458,8 @@
      "recupero": 120,
      "muscolo": "Petto alto",
      "nota": "Range più alto che il lunedì.",
-     "topset": true
+     "topset": true,
+     "profilo": "petto-alto-spinta"
     },
     {
      "id": "g4-pettoalto-croci",
@@ -482,7 +491,8 @@
      "recupero": 60,
      "muscolo": "Tricipiti",
      "nota": "Lavoro di finitura: il tricipite è già stanco dalle spinte.",
-     "topset": true
+     "topset": true,
+     "profilo": "tric-lat-med"
     }
    ]
   },
@@ -506,7 +516,8 @@
      "recupero": 60,
      "muscolo": "Tricipiti",
      "nota": "Il tricipite più pesante della settimana, a muscolo fresco: qui spingi sul carico.",
-     "topset": true
+     "topset": true,
+     "profilo": "tric-lat-med"
     },
     {
      "id": "g3-bic-breve",
@@ -569,7 +580,8 @@
      "recupero": 40,
      "muscolo": "Laterali",
      "nota": "L'attrezzo con cui senti bruciare di più il laterale.",
-     "topset": true
+     "topset": true,
+     "profilo": "lat-pump"
     },
     {
      "id": "g3-quad-ext",
@@ -643,8 +655,9 @@
      },
      "recupero": 60,
      "muscolo": "Laterali",
-     "nota": "In S3 e S4 l'ultima serie in myo-reps (mini-serie da 5 con 15–20 s di pausa).",
-     "topset": true
+     "nota": "Il carico deve pesare già alla partenza, col braccio lungo il fianco: profilo diverso dalla multi flight.",
+     "topset": true,
+     "profilo": "lat-allungamento"
     },
     {
      "id": "g5-post",
@@ -659,7 +672,8 @@
      },
      "recupero": 60,
      "muscolo": "Posteriori",
-     "topset": true
+     "topset": true,
+     "profilo": "post-abduzione"
     },
     {
      "id": "g5-post-mono",
@@ -690,8 +704,9 @@
      },
      "recupero": 120,
      "muscolo": "Schiena alta",
-     "nota": "Top set + back-off: la prima serie è quella al massimo, poi le altre con circa il 15% in meno. Gomiti a 60–90° dal busto, petto appoggiato.",
-     "topset": true
+     "nota": "Top set + back-off. Stesso esercizio del martedì.",
+     "topset": true,
+     "profilo": "row-gomiti-larghi"
     },
     {
      "id": "g5-bic-lungo",
