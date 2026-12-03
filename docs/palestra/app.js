@@ -17,7 +17,7 @@
   /* ---------- archiviazione ---------- */
   function nuovoStato() {
     return {
-      versione: 1, scelte: {}, sedute: [], checkin: {},
+      versione: 1, scelte: {}, sedute: [], checkin: {}, corpo: [],
       impostazioni: { massimale: null, settimanaManuale: null, schermoAcceso: true },
       pianoVisto: null
     };
@@ -29,6 +29,7 @@
       if (s && s.versione === 1) {
         const out = Object.assign(base, s);
         out.impostazioni = Object.assign(nuovoStato().impostazioni, s.impostazioni || {});
+        if (!Array.isArray(out.corpo)) out.corpo = [];
         return out;
       }
     } catch (e) { /* stato illeggibile: si riparte */ }
@@ -215,6 +216,25 @@
     }
     return { valori, calo };
   }
+  // Tutte le sedute in cui compare un esercizio (per nome, in qualsiasi giorno), dalla più vecchia.
+  function storiaNome(nome) {
+    const n = norm(nome); if (!n) return [];
+    return stato.sedute.map(r => ({ rec: r, serie: r.serie.filter(x => norm(x.esercizio) === n).sort((a, b) => a.n - b.n) }))
+      .filter(h => h.serie.length).sort((a, b) => ordinaRec(a.rec, b.rec));
+  }
+  function topSet(serie) { return serie.find(x => x.max) || serie.reduce((m, x) => (!m || x.kg > m.kg || (x.kg === m.kg && x.reps > m.reps) ? x : m), null); }
+  function migliorePrima(slotId, nome, escludiId) {
+    let best = 0;
+    for (const h of storico(slotId, nome, escludiId)) best = Math.max(best, migliore(h.serie, margineDi(h.rec)));
+    return best;
+  }
+  function durata(rec) {
+    if (!rec || !rec.inizio) return '';
+    const sec = Math.max(0, Math.round(((rec.fine || Date.now()) - rec.inizio) / 1000));
+    const h = Math.floor(sec / 3600); const m = Math.floor(sec % 3600 / 60);
+    return h ? `${h} h ${z(m)} min` : `${m}:${z(sec % 60)}`;
+  }
+
   function stimaMassimale() {
     const recs = stato.sedute.filter(r => {
       const w = settimanaById(r.settimana);
@@ -362,6 +382,8 @@
       const dol = ['nessuno', 'lievi', 'evidenti'][ci.dolori];
       r.push(`CHECK-IN ${w.nome}: sonno ${ci.sonno ?? '–'}/5, energia ${ci.energia ?? '–'}/5, sensazioni ${ci.sensazioni ?? '–'}/5, dolori articolari ${dol || '–'}, schiena ${ci.schiena ? 'fastidio' : 'ok'}${ci.nota ? ` · ${ci.nota}` : ''}`);
     }
+    const m1 = mediaCorpo('peso', 7, 0); const vite = stato.corpo.filter(x => x.vita != null);
+    if (m1 || vite.length) r.push(`CORPO: ${m1 ? `peso medio 7 giorni ${fmtNum(Math.round(m1 * 10) / 10)} kg` : ''}${vite.length ? `${m1 ? ', ' : ''}vita ${fmtNum(vite[vite.length - 1].vita)} cm` : ''}`);
     const sg = segnali(w);
     r.push(`SEGNALI: ${sg.verdetto.testo}${sg.segnali.length ? ' ' + sg.segnali.map(s => s.testo).join(' ') : ''}`);
     return r.join('\n');
@@ -450,12 +472,14 @@
   function render() {
     if (!piano) return;
     const r = rotta();
-    document.querySelectorAll('nav.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === (r.vista === 'seduta' || r.vista === 'anteprima' ? 'oggi' : r.vista === 'storico' ? 'progressi' : r.vista)));
+    document.querySelectorAll('nav.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === (r.vista === 'seduta' || r.vista === 'anteprima' ? 'oggi' : (r.vista === 'storico' || r.vista === 'esercizio') ? 'progressi' : r.vista === 'riepilogo' ? 'oggi' : r.vista)));
     if (r.vista !== 'seduta') schermo(false);
     if (r.vista === 'seduta') vistaSeduta(r.arg);
     else if (r.vista === 'anteprima') vistaAnteprima(r.arg);
     else if (r.vista === 'progressi') vistaProgressi();
     else if (r.vista === 'storico') vistaStorico();
+    else if (r.vista === 'esercizio') vistaEsercizio(r.arg);
+    else if (r.vista === 'riepilogo') vistaRiepilogo(r.arg);
     else if (r.vista === 'settimana') vistaSettimana(r.arg);
     else if (r.vista === 'altro') vistaAltro();
     else vistaOggi();
@@ -478,6 +502,7 @@
         <p class="small mute">Si apre a tutto schermo, ha la sua icona tra le app e funziona senza rete.</p>
         <button class="btn primary block" type="button" data-action="installa" style="margin-top:10px">Installa l'app</button></div>`;
     }
+    if (!stato.corpo.some(x => x.data === oggi() && x.peso != null)) h += cardCorpo();
     if (w.id === 'S0') {
       let tot = 0, scelti = 0;
       for (const sed of piano.sedute) for (const slot of sed.esercizi) { tot++; if (nomeEsercizio(slot)) scelti++; }
@@ -491,7 +516,13 @@
       h += `<h2>Oggi</h2><div class="card">
         <p class="mute small" style="margin:0 0 4px">${esc(sedOggi.nome)} · ${esc(sedOggi.id)}</p>
         <h3>${esc(sedOggi.titolo)}</h3>
-        <p class="mute small">${seriePreviste(sedOggi, w)} serie previste${iniziata ? ` · ${rec.serie.length} già registrate` : ''}</p>
+        <p class="mute small">${seriePreviste(sedOggi, w)} serie previste${iniziata ? ` · ${rec.serie.length} già registrate` : ''}${rec && rec.fine ? ' · completata' : ''}</p>
+        <table class="mini"><tbody>${sedOggi.esercizi.map(slot => {
+          const nome = nomeEsercizio(slot);
+          const st = storico(slot.id, nome, rec && rec.id); const u = st[st.length - 1]; const t = u ? topSet(u.serie) : null;
+          return `<tr><td>${nome ? esc(nome) : `<span class="mute">${esc(slot.target.split('·')[0].trim())}: da scegliere</span>`}</td><td class="r num mute">${t ? `${fmtNum(t.kg)}×${t.reps}` : ''}</td></tr>`;
+        }).join('')}</tbody></table>
+        ${rec && rec.fine ? `<a class="btn block" style="margin-top:10px" href="#/riepilogo/${rec.id}">Riepilogo della seduta</a>` : ''}
         <div class="duo"><a class="btn" href="#/anteprima/${sedOggi.id}">Anteprima</a>
         <a class="btn primary" href="#/seduta/${sedOggi.id}">${iniziata ? 'Continua la seduta' : 'Inizia la seduta'}</a></div>
       </div>`;
@@ -524,11 +555,14 @@
     const info = settimanaCorrente(); const { w } = info;
     const rec = recordDi(sed.id, oggi(), false);
     setTop(`${sed.nome} · ${sed.id}`, { back: true, chip: chipSettimana(info) });
-    let h = `<p class="mute small" style="margin:0 4px 12px">${esc(sed.titolo)} · ${esc(w.nome)} ${esc(w.tipo)} · ${fmtData(oggi(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>`;
+    const fatte = rec ? rec.serie.length : 0; const previste = seriePreviste(sed, w);
+    let h = `<div class="sessbar"><span class="mute small">${esc(sed.titolo)} · ${esc(w.nome)}</span>
+      <span class="num small"><span id="durata">${rec && rec.inizio ? durata(rec) : 'non iniziata'}</span> · <span id="conteggio">${fatte}</span>/${previste} serie</span></div>`;
     sed.esercizi.forEach(slot => { h += cardEsercizio(sed, slot, w, rec); });
     h += `<div class="card"><label class="q" for="nota-seduta">Note della seduta</label>
       <textarea id="nota-seduta" data-change="nota-seduta" data-sed="${sed.id}" placeholder="Com'è andata, cosa cambiare…">${esc(rec ? rec.nota : '')}</textarea>
-      <p class="small mute">Ogni serie confermata è già salvata sul telefono.</p></div>`;
+      <p class="small mute">Ogni serie confermata è già salvata.</p></div>
+      <button class="btn primary block" type="button" data-action="termina" data-sed="${sed.id}">Termina la seduta</button>`;
     $app.innerHTML = h;
     if (stato.impostazioni.schermoAcceso) schermo(true);
   }
@@ -541,10 +575,18 @@
       slot.superserie ? `<span class="chip gold">superserie ${esc(slot.superserie)}</span>` : ''
     ].join('');
   }
-  function ultimaTxt(ultima) {
-    return ultima
-      ? `<p class="hint">Ultima volta (${fmtData(ultima.rec.data)}): <b class="num">${ultima.serie.map(s => `${fmtNum(s.kg)}×${s.reps}${s.max ? '↑' : ''}`).join(' · ')}</b></p>`
-      : '';
+  function linkEsercizio(nome) { return nome ? `#/esercizio/${encodeURIComponent(nome)}` : ''; }
+  function bloccoUltima(ultima, nome) {
+    if (!nome && !ultima) return '';
+    if (!ultima) return `<div class="last"><span class="lab">Prima volta con questo esercizio</span></div>`;
+    const top = topSet(ultima.serie);
+    const e1 = migliore(ultima.serie, margineDi(ultima.rec));
+    return `<div class="last">
+      <div class="spread"><span class="lab">Ultima volta · ${esc(fmtData(ultima.rec.data, { weekday: 'short', day: 'numeric', month: 'short' }))}</span>
+      ${nome ? `<a class="small" href="${linkEsercizio(nome)}">storico ›</a>` : ''}</div>
+      <div class="last-sets num">${ultima.serie.map(x => `<span class="${x === top ? 'top' : ''}">${fmtNum(x.kg)}×${x.reps}${x.max ? '↑' : ''}</span>`).join('')}</div>
+      <div class="small mute num">Top set ${fmtNum(top.kg)} kg × ${top.reps} · 1RM stimato ${fmtNum(arrotonda(e1, 0.5))} kg</div>
+    </div>`;
   }
 
   function cardEsercizio(sed, slot, w, rec) {
@@ -564,10 +606,10 @@
       <div class="target">${slot.superserie ? `<span class="ss">${esc(slot.superserie)} · </span>` : ''}${esc(slot.target)}</div>
       <input class="name" type="text" data-change="nome" data-slot="${slot.id}" value="${esc(nome)}" placeholder="Scrivi l'esercizio scelto" autocomplete="off" aria-label="Esercizio scelto per ${esc(slot.target)}">
       <div class="meta">${chipsEsercizio(slot, pr.n, w)}</div>
-      ${ultimaTxt(pr.ultima)}
+      ${bloccoUltima(pr.ultima, nome)}
       <div class="goal">${goal}</div>
-      <div class="sets-head"><span>#</span><span>kg</span><span>reps</span><span></span></div>
-      <div class="sets">${righe.map(r => rigaSerie(slot, r, loggate.find(s => s.n === r.n))).join('')}</div>
+      <div class="sets-head"><span>#</span><span>prima</span><span>kg</span><span>reps</span><span></span></div>
+      <div class="sets">${righe.map((r, i) => rigaSerie(slot, r, loggate.find(s => s.n === r.n), pr.ultima ? pr.ultima.serie[i] : null)).join('')}</div>
       <div class="ex-foot">
         <button class="btn ghost" type="button" data-action="serie-extra" data-slot="${slot.id}">+ serie</button>
         ${loggate.length ? `<button class="btn ghost" type="button" data-action="elimina-serie" data-slot="${slot.id}">Elimina l'ultima</button>` : ''}
@@ -580,14 +622,18 @@
   }
 
   // Tabella delle serie in sola lettura, come quella della seduta ma senza campi da compilare.
-  function tabellaSerie(righe) {
-    return `<div class="sets-head ro"><span>#</span><span>kg</span><span>reps</span></div>
-      <div class="sets">${righe.map(r => `${r.lbl ? `<div class="lbl">${esc(r.lbl)}</div>` : ''}
+  function tabellaSerie(righe, ultima) {
+    return `<div class="sets-head ro"><span>#</span><span>prima</span><span>kg</span><span>reps</span></div>
+      <div class="sets">${righe.map((r, i) => {
+        const p = ultima ? ultima.serie[i] : null;
+        return `${r.lbl ? `<div class="lbl">${esc(r.lbl)}</div>` : ''}
         <div class="set ro${r.max ? ' max' : ''}">
           <div class="n num">${r.max ? `${r.n}<small>MAX</small>` : r.n}</div>
+          <div class="prev num">${p ? `${fmtNum(p.kg)}×${p.reps}` : '–'}</div>
           <div class="cell num">${r.kg != null ? fmtNum(r.kg) : '–'}<span class="u">kg</span></div>
           <div class="cell num">${r.max ? 'max' : (r.reps != null ? r.reps : '–')}<span class="u">reps</span></div>
-        </div>`).join('')}</div>`;
+        </div>`;
+      }).join('')}</div>`;
   }
 
   function vistaAnteprima(id) {
@@ -604,25 +650,26 @@
         <div class="target">${i + 1} · ${slot.superserie ? `<span class="ss">superserie ${esc(slot.superserie)} · </span>` : ''}${esc(slot.target)}</div>
         <input class="name" type="text" data-change="nome" data-slot="${slot.id}" value="${esc(nome)}" placeholder="Esercizio da scegliere" autocomplete="off" aria-label="Esercizio scelto per ${esc(slot.target)}">
         <div class="meta">${chipsEsercizio(slot, pr.n, w)}</div>
-        ${ultimaTxt(pr.ultima)}
+        ${bloccoUltima(pr.ultima, nome)}
         <div class="goal">${pr.testo}</div>
-        ${tabellaSerie(pr.righe)}
+        ${tabellaSerie(pr.righe, pr.ultima)}
       </div>`;
     });
     h += `<a class="btn primary block" href="#/seduta/${sed.id}">${rec && rec.serie.length ? 'Continua la seduta' : 'Inizia la seduta'}</a>`;
     $app.innerHTML = h;
   }
 
-  function rigaSerie(slot, r, fatta) {
+  function rigaSerie(slot, r, fatta, prec) {
     const key = `${slot.id}|${r.n}`; const b = bozze[key] || {};
     const kg = fatta ? fatta.kg : (b.kg != null ? b.kg : r.kg);
     const reps = fatta ? fatta.reps : (b.reps != null ? b.reps : (slot.panca && r.reps != null && !r.max ? r.reps : ''));
     const max = fatta ? !!fatta.max : !!r.max;
     return `${r.lbl ? `<div class="lbl">${esc(r.lbl)}</div>` : ''}
       <div class="set${fatta ? ' done' : ''}${max ? ' max' : ''}" data-slot="${slot.id}" data-n="${r.n}" data-max="${max ? 1 : 0}">
-        <div class="n num">${max ? `${r.n}<small>MAX</small>` : r.n}</div>
+        <div class="n num">${max ? `${r.n}<small>MAX</small>` : r.n}${fatta && fatta.pr ? '<small class="pr">PR</small>' : ''}</div>
+        ${prec ? `<button type="button" class="prev num" data-action="copia-prec" data-kg="${prec.kg}" data-reps="${prec.reps}" aria-label="Usa i valori della volta scorsa">${fmtNum(prec.kg)}×${prec.reps}</button>` : '<div class="prev num">–</div>'}
         <div class="field"><input inputmode="decimal" data-f="kg" value="${typeof kg === 'string' ? esc(kg) : fmtInput(kg)}" placeholder="–" aria-label="Chili, serie ${r.n}"><span class="u">kg</span></div>
-        <div class="field"><input inputmode="numeric" data-f="reps" value="${esc(reps)}" placeholder="${max ? 'max' : (r.reps != null ? r.reps : '–')}" aria-label="Ripetizioni, serie ${r.n}${max ? ', al massimo' : ''}"><span class="u">reps</span></div>
+        <div class="field"><input inputmode="numeric" enterkeyhint="done" data-f="reps" value="${esc(reps)}" placeholder="${max ? 'max' : (r.reps != null ? r.reps : '–')}" aria-label="Ripetizioni, serie ${r.n}${max ? ', al massimo' : ''}"><span class="u">reps</span></div>
         <button type="button" class="check" data-action="serie" aria-label="${fatta ? 'Aggiorna' : 'Conferma'} serie ${r.n}">${fatta ? '✓' : '○'}</button>
       </div>`;
   }
@@ -649,11 +696,22 @@
     const i = rec.serie.findIndex(s => s.slot === slotId && s.n === n);
     const voce = { slot: slotId, esercizio: nome, n, kg, reps, max, ts: Date.now() };
     const aggiornata = i >= 0;
+    if (!rec.inizio) rec.inizio = Date.now();
+    if (rec.fine) delete rec.fine;
+    // record personale: 1RM stimato più alto di tutte le volte precedenti e delle serie di oggi
+    const marg = margineDi(rec);
+    const prima = migliorePrima(slotId, nome, rec.id);
+    const oggiBest = migliore(rec.serie.filter(x => x.slot === slotId && x.n !== n), marg);
+    const val = stima(voce, marg);
+    if (prima > 0 && val > Math.max(prima, oggiBest) * 1.005) voce.pr = true;
     if (aggiornata) { voce.ts = rec.serie[i].ts; rec.serie[i] = voce; } else rec.serie.push(voce);
     delete bozze[`${slotId}|${n}`];
     salva();
     ridisegnaCard(slotId);
-    if (aggiornata) { toast('Serie aggiornata'); return; }
+    const cnt = document.getElementById('conteggio'); if (cnt) cnt.textContent = rec.serie.length;
+    if (voce.pr) toast(`Nuovo record su ${nome || 'questo esercizio'}: 1RM stimato ${fmtNum(arrotonda(val, 0.5))} kg`);
+    else if (aggiornata) toast('Serie aggiornata');
+    if (aggiornata) return;
     const idx = sed.esercizi.indexOf(slot); const dopo = sed.esercizi[idx + 1];
     if (slot.superserie && dopo && dopo.superserie === slot.superserie) {
       toast(`Superserie: passa subito a ${nomeEsercizio(dopo) || dopo.target.split('·')[0].trim()}`);
@@ -671,6 +729,76 @@
     return `<svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">
       ${pts.length > 1 ? `<polyline points="${pts.map(p => p.map(x => x.toFixed(1)).join(',')).join(' ')}" vector-effect="non-scaling-stroke"/>` : ''}
       <line x1="${last[0].toFixed(1)}" y1="${last[1].toFixed(1)}" x2="${last[0].toFixed(1)}" y2="${last[1].toFixed(1)}" stroke="var(--gold)" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+  }
+
+  function vistaRiepilogo(id) {
+    const rec = stato.sedute.find(r => r.id === id);
+    if (!rec) { location.hash = '#/'; return; }
+    const sed = sedutaById(rec.sedutaId);
+    setTop('Seduta completata', { back: true });
+    const volume = rec.serie.reduce((a, x) => a + x.kg * x.reps, 0);
+    const pr = rec.serie.filter(x => x.pr);
+    const per = {};
+    for (const x of rec.serie.slice().sort((a, b) => a.n - b.n)) (per[x.slot] = per[x.slot] || []).push(x);
+    const ordine = sed ? sed.esercizi.map(e => e.id).filter(k => per[k]) : Object.keys(per);
+    const righe = ordine.map(k => {
+      const serie = per[k]; const nome = serie[0].esercizio || ((trovaSlot(k).slot || {}).target || k);
+      const prima = storico(k, serie[0].esercizio, rec.id).filter(h => ordinaRec(h.rec, rec) < 0).pop();
+      const t = topSet(serie); const tp = prima ? topSet(prima.serie) : null;
+      let delta = '';
+      if (tp) {
+        const d = migliore(serie, margineDi(rec)) - migliore(prima.serie, margineDi(prima.rec));
+        delta = d > 0.25 ? `<span class="up">↑ ${fmtNum(arrotonda(d, 0.5))} kg</span>` : d < -0.25 ? `<span class="down">↓ ${fmtNum(arrotonda(-d, 0.5))} kg</span>` : '<span class="mute">=</span>';
+      }
+      return `<tr><td><a href="${linkEsercizio(serie[0].esercizio)}">${esc(nome)}</a><div class="small mute num">${tp ? `prima ${fmtNum(tp.kg)}×${tp.reps} → ` : ''}oggi ${fmtNum(t.kg)}×${t.reps}</div></td><td class="r num">${delta}</td></tr>`;
+    }).join('');
+    $app.innerHTML = `<div class="card hero"><h3>${sed ? esc(sed.nome + ' · ' + sed.titolo) : ''}</h3>
+      <p class="mute small">${esc(fmtData(rec.data, { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
+      <div class="stats"><div><b class="num">${durata(rec) || '–'}</b><span>durata</span></div><div><b class="num">${rec.serie.length}</b><span>serie</span></div>
+      <div><b class="num">${fmtNum(Math.round(volume))}</b><span>kg sollevati</span></div><div><b class="num">${pr.length}</b><span>record</span></div></div></div>
+      <div class="card"><h3>Top set rispetto alla volta prima</h3><table><tbody>${righe}</tbody></table>
+      <p class="small mute">La freccia confronta l'1RM stimato: sale se hai battuto la volta prima, con più peso o più ripetizioni.</p></div>
+      ${pr.length ? `<div class="card"><h3>Record di oggi</h3>${pr.map(x => `<p class="num">${esc(x.esercizio)}: ${fmtNum(x.kg)} kg × ${x.reps}</p>`).join('')}</div>` : ''}
+      <a class="btn primary block" href="#/">Torna a Oggi</a>`;
+  }
+
+  function vistaEsercizio(nome) {
+    setTop(nome || 'Esercizio', { back: true });
+    const st = storiaNome(nome);
+    if (!st.length) { $app.innerHTML = '<p class="empty">Ancora nessuna serie con questo esercizio.</p>'; return; }
+    const valori = st.map(h => ({ data: h.rec.data, v: migliore(h.serie, margineDi(h.rec)) }));
+    const primo = st[0]; const ult = st[st.length - 1];
+    const tp0 = topSet(primo.serie); const tp1 = topSet(ult.serie);
+    const best = Math.max(...valori.map(x => x.v));
+    $app.innerHTML = `<div class="card"><div class="stats">
+        <div><b class="num">${fmtNum(tp1.kg)}×${tp1.reps}</b><span>ultimo top set</span></div>
+        <div><b class="num">${fmtNum(arrotonda(valori[valori.length - 1].v, 0.5))}</b><span>1RM stimato</span></div>
+        <div><b class="num">${fmtNum(arrotonda(best, 0.5))}</b><span>migliore</span></div>
+        <div><b class="num">${st.length}</b><span>${st.length === 1 ? 'seduta' : 'sedute'}</span></div></div>
+        ${sparkline(valori)}
+        <p class="small mute num">Dalla prima volta (${esc(fmtData(primo.rec.data))}): top set ${fmtNum(tp0.kg)}×${tp0.reps} → ${fmtNum(tp1.kg)}×${tp1.reps}</p></div>
+      ${st.slice().reverse().map(h => `<div class="card"><div class="spread"><b>${esc(fmtData(h.rec.data, { weekday: 'short', day: 'numeric', month: 'short' }))}</b><span class="chip">${esc(h.rec.settimana)}</span></div>
+        <div class="last-sets num" style="margin-top:8px">${h.serie.map(x => `<span class="${x === topSet(h.serie) ? 'top' : ''}">${fmtNum(x.kg)}×${x.reps}${x.max ? '↑' : ''}${x.pr ? ' PR' : ''}</span>`).join('')}</div></div>`).join('')}`;
+  }
+
+  // Peso e giro vita: medie su 7 giorni, come nel playbook alimentazione.
+  function mediaCorpo(campo, daGiorni, aGiorni) {
+    const da = isoLocale(new Date(Date.now() - daGiorni * 864e5)); const a = isoLocale(new Date(Date.now() - aGiorni * 864e5));
+    const v = stato.corpo.filter(x => x[campo] != null && x.data > da && x.data <= a).map(x => x[campo]);
+    return v.length ? v.reduce((p, c) => p + c, 0) / v.length : null;
+  }
+  function cardCorpo() {
+    const oggiV = stato.corpo.find(x => x.data === oggi()) || {};
+    const m1 = mediaCorpo('peso', 7, 0); const m0 = mediaCorpo('peso', 14, 7);
+    const vite = stato.corpo.filter(x => x.vita != null);
+    const ultV = vite[vite.length - 1]; const precV = vite[vite.length - 2];
+    return `<div class="card"><h3>Peso e vita</h3>
+      <div class="duo" style="grid-template-columns:1fr 1fr 64px;margin-top:6px">
+        <div class="field"><input id="corpo-peso" inputmode="decimal" value="${fmtInput(oggiV.peso)}" placeholder="peso"><span class="u">kg</span></div>
+        <div class="field"><input id="corpo-vita" inputmode="decimal" value="${fmtInput(oggiV.vita)}" placeholder="vita"><span class="u">cm</span></div>
+        <button class="check" type="button" data-action="corpo">✓</button></div>
+      <p class="small mute num" style="margin-top:8px">${m1 ? `Media 7 giorni: <b style="color:var(--ink)">${fmtNum(Math.round(m1 * 10) / 10)} kg</b>${m0 ? ` (settimana prima ${fmtNum(Math.round(m0 * 10) / 10)} kg)` : ''}` : 'Pesati a digiuno 3 volte a settimana: qui vedi la media.'}
+      ${ultV ? `<br>Vita: ${fmtNum(ultV.vita)} cm${precV ? ` (prima ${fmtNum(precV.vita)} cm)` : ''}` : ''}</p></div>`;
   }
 
   function vistaStorico() {
@@ -709,7 +837,7 @@
         const ult = a.valori[a.valori.length - 1];
         const best = Math.max(...a.valori.map(p => p.v));
         blocco += `<div class="card">
-          <div class="spread"><b>${esc(nome || slot.target)}</b>${a.calo ? '<span class="chip bad">in calo</span>' : ''}</div>
+          <div class="spread"><b>${nome ? `<a href="${linkEsercizio(nome)}" style="color:inherit">${esc(nome)} ›</a>` : esc(slot.target)}</b>${a.calo ? '<span class="chip bad">in calo</span>' : ''}</div>
           <p class="mute small" style="margin:2px 0 0">${esc(slot.target)}</p>
           ${sparkline(a.valori)}
           <p class="small" style="margin-top:6px">Ultima (${fmtData(ult.data)}): <b class="num">${ult.serie.map(s => `${fmtNum(s.kg)}×${s.reps}`).join(' · ')}</b></p>
@@ -738,6 +866,7 @@
       ${!sg.compilato && w.tipo !== 'Scarico' ? '<p class="small mute">Compila il check-in qui sotto verso fine settimana: serve per capire se l\'overreaching arriva prima o dopo.</p>' : ''}
       ${w.id === corr.w.id && w.tipo !== 'Scarico' ? '<button class="btn block" type="button" data-action="scarico-ora" style="margin-top:10px">Anticipa lo scarico</button>' : ''}
     </div>`;
+    h += cardCorpo();
     // volume previsto e fatto per muscolo
     const prev = {}; const fatto = {};
     for (const sed of piano.sedute) for (const slot of sed.esercizi) prev[slot.muscolo] = (prev[slot.muscolo] || 0) + numeroSerie(slot, sed, w);
@@ -888,6 +1017,27 @@
         }
       }).catch(e => toast(`Errore: ${e.message || e}`));
     }
+    else if (a === 'copia-prec') {
+      const row = el.closest('.set');
+      row.querySelector('[data-f=kg]').value = fmtInput(Number(el.dataset.kg));
+      row.querySelector('[data-f=reps]').value = el.dataset.reps;
+      const key = `${row.dataset.slot}|${row.dataset.n}`;
+      bozze[key] = { kg: fmtInput(Number(el.dataset.kg)), reps: el.dataset.reps };
+    }
+    else if (a === 'termina') {
+      const rec = recordDi(el.dataset.sed, oggi(), false);
+      if (!rec || !rec.serie.length) { toast('Nessuna serie registrata in questa seduta'); return; }
+      if (rec) { rec.fine = Date.now(); salva(); if (cloudAttivo()) inviaCloud(); fermaTimer(); location.hash = `#/riepilogo/${rec.id}`; }
+    }
+    else if (a === 'corpo') {
+      const peso = leggiNum(document.getElementById('corpo-peso').value);
+      const vita = leggiNum(document.getElementById('corpo-vita').value);
+      if (!(peso > 0) && !(vita > 0)) { toast('Scrivi peso o vita'); return; }
+      let v = stato.corpo.find(x => x.data === oggi());
+      if (!v) { v = { data: oggi() }; stato.corpo.push(v); stato.corpo.sort((p, q) => p.data < q.data ? -1 : 1); }
+      if (peso > 0) v.peso = peso; if (vita > 0) v.vita = vita;
+      salva(); toast('Misure salvate'); render();
+    }
     else if (a === 'copia') copia(resoconto());
     else if (a === 'condividi') navigator.share({ title: 'Resoconto palestra', text: resoconto() }).catch(() => {});
     else if (a === 'backup') scaricaBackup();
@@ -991,6 +1141,16 @@
   }
   window.addEventListener('pagehide', () => { salvaCampoAttivo(); if (cloudAttivo()) inviaCloud(); });
   window.addEventListener('hashchange', () => { salvaCampoAttivo(); render(); window.scrollTo(0, 0); });
+  document.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' || !ev.target.dataset || ev.target.dataset.f !== 'reps') return;
+    ev.preventDefault(); const row = ev.target.closest('.set'); if (row) { ev.target.blur(); confermaSerie(row); }
+  });
+  // cronometro della seduta
+  setInterval(() => {
+    const el = document.getElementById('durata'); if (!el) return;
+    const r = rotta(); const rec = r.vista === 'seduta' ? recordDi(r.arg, oggi(), false) : null;
+    if (rec && rec.inizio && !rec.fine) el.textContent = durata(rec);
+  }, 1000);
   window.addEventListener('beforeinstallprompt', ev => {
     ev.preventDefault(); promptInstalla = ev;
     const v = rotta().vista; if (v === 'oggi' || v === 'altro') render();
