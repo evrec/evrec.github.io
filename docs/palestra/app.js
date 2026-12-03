@@ -145,7 +145,18 @@
     for (const sed of piano.sedute) for (const slot of sed.esercizi) if (slot.id === id) return { sed, slot };
     return {};
   }
-  function nomeEsercizio(slot) { return (stato.scelte[slot.id] && stato.scelte[slot.id].nome) || slot.esercizio || ''; }
+  // Esercizio scelto: quello dello slot; se manca, quello già scelto in un altro slot con lo stesso
+  // profilo di resistenza (es. la stessa macchina per i laterali in accorciamento).
+  function nomeEsercizio(slot) {
+    const proprio = stato.scelte[slot.id] && stato.scelte[slot.id].nome;
+    if (proprio) return proprio;
+    if (slot.profilo) {
+      for (const sed of piano.sedute) for (const altro of sed.esercizi) {
+        if (altro.id !== slot.id && altro.profilo === slot.profilo && stato.scelte[altro.id] && stato.scelte[altro.id].nome) return stato.scelte[altro.id].nome;
+      }
+    }
+    return slot.esercizio || '';
+  }
   function massimale() { return stato.impostazioni.massimale || piano.panca.massimale; }
   function blocchiPanca(sed, w) { return (piano.panca.schema[w.id] && piano.panca.schema[w.id][sed.id]) || []; }
   function righePanca(sed, w) {
