@@ -291,7 +291,7 @@
 
   /* ---------- sovraccarico progressivo ---------- */
   // Metodo JP: top set + back-off a cedimento. Il peso resta finché il top set non chiude il range,
-  // poi sale del 5% circa; back-off −10% sui multiarticolari, −5% sugli isolamenti.
+  // poi sale del 5% circa; back-off −20% (deciso con Gabriele), corretta del 5% se esce dal range.
   function arrotondaGiu(x) { const st = passo(x); return Math.floor(x / st + 1e-6) * st; }
   // Panca senza storia su questa variante: si parte dall'RM stimato delle altre sedute di panca
   // (o dal massimale impostato), corretto per la variante (es. fermo lungo un po' più basso).
@@ -316,34 +316,56 @@
     const ultima = st[st.length - 1];
     const n = slot.serie[w.colonna] || 2;
     const top = parseRange(slot.top); const back = parseRange(slot.back || slot.top);
-    const calo = slot.calo || 0.05;
+    // back-off: 20% sotto il top set; se la volta scorsa è finita fuori dal suo range,
+    // la percentuale si corregge del 5% solo per questo esercizio
+    const base = slot.calo != null ? slot.calo : (piano.calo != null ? piano.calo : 0.2);
     const scarico = w.tipo === 'Scarico';
     const cedimento = slot.cedimento !== false && !scarico;
     // top set della volta scorsa: la prima serie a cedimento; nei dati vecchi, la serie più pesante
     const piuPesante = serie => serie.reduce((m, x) => (!m || x.kg > m.kg || (x.kg === m.kg && x.reps > m.reps) ? x : m), null);
     const tPrec = ultima ? (ultima.serie.find(x => x.n === 1 && x.max) || piuPesante(ultima.serie)) : null;
-    const bPrec = ultima ? ultima.serie.find(x => x.n === 2) : null;
+    const bPrec = tPrec ? ultima.serie.find(x => x.n === tPrec.n + 1 && x.kg < tPrec.kg) || null : null;
     const margine = r => (r.max >= 15 ? 4 : 2);
-    let kg = null; let kgB = null; let rT = null; let rB = null; let testo;
+    let kg = null; let kgB = null; let rT = null; let rB = null; let motivo = ''; let primaVolta = false;
+    let calo = base; let notaCalo = '';
+    if (bPrec && !scarico) {
+      const dPrec = 1 - bPrec.kg / tPrec.kg;
+      if (bPrec.reps < back.min) calo = Math.max(base, dPrec + 0.05);
+      else if (bPrec.reps > back.max) calo = Math.max(0.05, dPrec - 0.05);
+      if (calo > base + 0.005) notaCalo = `la volta scorsa la back-off è finita sotto il range (${bPrec.reps}), quindi scende di più`;
+      else if (calo < base - 0.005) notaCalo = `la volta scorsa la back-off è finita sopra il range (${bPrec.reps}), quindi scende di meno`;
+    }
     const rif = !tPrec && slot.panca ? riferimentoPanca(rec && rec.id) : null;
     if (rif) {
       const f = slot.fattore || 1;
       rT = top.min + 1;
       kg = arrotondaGiu(rif.e1 * f / (1 + rT / 30));
-      kgB = riduci(kg, calo); rB = back.min;
-      testo = `Prima volta su questa variante: peso calcolato dal tuo RM stimato (<b>≈ ${fmtNum(Math.round(rif.e1))} kg</b>, da ${esc(rif.fonte)})${f < 1 ? `, ${Math.round((1 - f) * 100)}% in meno per il fermo lungo` : ''}.<br>Top set: <b>${fmtNum(kg)} kg</b>, ${cedimento ? 'a cedimento, ' : ''}obiettivo <b>${rT}${cedimento ? '+' : ''}</b> (range ${esc(slot.top)}).<br>Back-off: <b>${n - 1} × ${fmtNum(kgB)} kg</b>, ${cedimento ? 'a cedimento, ' : ''}range ${esc(slot.back || slot.top)}.`;
+      motivo = `Prima volta su questa variante: peso calcolato dal tuo RM stimato (<b>≈ ${fmtNum(Math.round(rif.e1))} kg</b>, da ${esc(rif.fonte)})${f < 1 ? `, ${Math.round((1 - f) * 100)}% in meno per il fermo lungo` : ''}.`;
     } else if (!tPrec) {
-      testo = `Prima volta: dopo il riscaldamento, top set ${cedimento ? 'a cedimento ' : ''}tra <b>${top.min} e ${top.max}</b> ripetizioni. Poi back-off con circa il ${Math.round(calo * 100)}% in meno, tra ${back.min} e ${back.max}.`;
+      primaVolta = true;
     } else {
-      kg = tPrec.kg; let motivo;
+      kg = tPrec.kg;
       if (scarico) { rT = Math.max(1, Math.min(tPrec.reps, top.max) - margine(top)); motivo = 'Scarico: stessi pesi, fermati prima del cedimento.'; }
       else if (tPrec.reps >= top.max) { kg = aumenta(kg); rT = top.min; motivo = `La volta scorsa hai chiuso il range (${tPrec.reps} ripetizioni): <b>peso su</b>. Se la macchina non ha quel peso, usa il più vicino sopra.`; }
       else if (tPrec.reps < top.min) { kg = Math.min(riduci(kg, 0.05), arrotondaGiu(stima(tPrec, 0) / (1 + (top.min + 1) / 30))); rT = top.min; motivo = `La volta scorsa eri sotto il range (${tPrec.reps}): scendi un po' per restarci.`; }
       else { rT = tPrec.reps + 1; motivo = `Stesso peso: <b>batti ${tPrec.reps} ripetizioni</b>.`; }
-      kgB = riduci(kg, calo);
+    }
+    // se il top set di oggi è già segnato, la back-off parte dal peso che hai usato davvero
+    const topOggi = rec ? rec.serie.find(x => x.slot === slot.id && x.n === 1) : null;
+    const kgRif = topOggi ? topOggi.kg : kg;
+    if (kgRif != null) {
+      kgB = scarico && bPrec ? bPrec.kg : Math.max(riduci(kgRif, calo), slot.minimo || 0);
       if (scarico) rB = bPrec ? Math.max(1, Math.min(bPrec.reps, back.max) - margine(back)) : Math.max(1, back.min - margine(back));
       else rB = bPrec && Math.abs(bPrec.kg - kgB) < 0.01 ? Math.min(bPrec.reps + 1, back.max) : back.min;
-      testo = `${motivo}<br>Top set: <b>${fmtNum(kg)} kg</b>, ${cedimento ? 'a cedimento, ' : ''}obiettivo <b>${rT}${cedimento ? '+' : ''}</b> (range ${esc(slot.top)}).<br>Back-off: <b>${n - 1} × ${fmtNum(kgB)} kg</b>, ${cedimento ? 'a cedimento, ' : ''}range ${esc(slot.back || slot.top)}.`;
+    }
+    let testo;
+    if (primaVolta && !topOggi) {
+      testo = `Prima volta: dopo il riscaldamento, top set ${cedimento ? 'a cedimento ' : ''}tra <b>${top.min} e ${top.max}</b> ripetizioni. Poi back-off con il ${Math.round(calo * 100)}% in meno, tra ${back.min} e ${back.max}.`;
+    } else {
+      const ced = cedimento ? 'a cedimento, ' : '';
+      const righeTop = primaVolta ? `Top set: ${ced}range ${esc(slot.top)}.` : `Top set: <b>${fmtNum(kg)} kg</b>, ${ced}obiettivo <b>${rT}${cedimento ? '+' : ''}</b> (range ${esc(slot.top)}).`;
+      const percento = scarico ? 'stesso peso della volta scorsa' : `${Math.round(calo * 100)}% in meno${topOggi ? ` dei ${fmtNum(topOggi.kg)} kg di oggi` : ''}${notaCalo ? `: ${notaCalo}` : ''}`;
+      testo = `${motivo ? motivo + '<br>' : ''}${righeTop}<br>Back-off: <b>${n - 1} × ${fmtNum(kgB)} kg</b> (${percento}), ${ced}range ${esc(slot.back || slot.top)}.`;
     }
     if (n > 2 && !scarico) testo += `<br><span class="mute">Overreaching: ${n - 2 === 1 ? 'una back-off in più' : `${n - 2} back-off in più`} rispetto alla base.</span>`;
     if (!cedimento && !scarico) testo += '<br><span class="mute">Niente cedimento su questo esercizio.</span>';
