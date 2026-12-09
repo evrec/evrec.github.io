@@ -1,5 +1,5 @@
 {
- "versione": "2026-12-03-jp3",
+ "versione": "2026-12-09-mf",
  "titolo": "Mesociclo 1 · Metodo JP, spalle e braccia",
  "calo": 0.2,
  "muscoli": [
@@ -248,7 +248,7 @@
     },
     {
      "id": "g1-lat",
-     "target": "Deltoide laterale · in allungamento (carico già col braccio lungo il fianco)",
+     "target": "Deltoide laterale · tensione in alto, ripetizioni alte",
      "top": "12–15",
      "back": "15–20",
      "serie": {
@@ -260,8 +260,8 @@
      },
      "recupero": 90,
      "muscolo": "Laterali",
-     "profilo": "lat-allungamento",
-     "nota": "Es. alzata al cavo con il cavo che parte dietro la schiena."
+     "profilo": "lat-accorciamento",
+     "esercizio": "Standing multi flight"
     },
     {
      "id": "g1-pettoalto",
